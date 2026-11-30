@@ -125,46 +125,66 @@ El laboratorio modela el entorno corporativo con la siguiente topología en GNS3
 !!! tip "Vídeo de Referencia: Preparación del Escenario"
     Puedes revisar el montaje del escenario y el cableado de las interfaces en el siguiente vídeo:
     
-    * [Vídeo: MikroTik - DMZ con dos routers - Preparación del escenario (Román Carceller)](https://youtu.be/W1brUTTIemA){:target="_blank"}
+    * [Vídeo: MikroTik - DMZ con dos routers - Preparación del escenario (Román Carceller)](https://youtu.be/W1brUTTIemA){target="_blank"}
 
-2. **Configuración de Interfaces en Router Frontend (FW1):**
-    * Conéctate a la consola de FW1 y asigna los direccionamientos:
+2. **Configuración de Interfaces y NAT en Router Frontend (FW1) mediante WebFig:**
+    * Accede al entorno gráfico **WebFig** de FW1 desde el navegador de la máquina anfitriona o de `PCINET` apuntando a la IP asignada por DHCP a `ether1` (por ejemplo, `http://192.168.122.2`).
 
-    ```routeros
-    # Asignar cliente DHCP en ether1 para recibir IP y gateway de Internet:
-    /ip dhcp-client add interface=ether1 disabled=no
+    * **Paso 1: Cliente DHCP en la interfaz WAN (`ether1`):**
+        * Ve a **IP → DHCP Client** y verifica que existe un cliente activo en `ether1` (si no existe, pulsa **Add New**, selecciona `Interface:` `ether1`, asegúrate de que esté habilitado y pulsa **OK** para recibir IP y puerta de enlace de Internet).
 
-    # Asignar IP fija a ether2 en la DMZ:
-    /ip address add address=192.168.101.1/24 interface=ether2 comment="IP DMZ Frontend"
+    * **Paso 2: Asignación de IP fija en la interfaz DMZ (`ether2`):**
+        * Ve a **IP → Addresses** y pulsa **Add New**:
+            * **Address:** `192.168.101.1/24`
+            * **Interface:** `ether2`
+            * **Comment:** *IP DMZ Frontend*
+            * Pulsa **OK**.
 
-    # Enmascaramiento NAT para el tráfico que sale a Internet por ether1:
-    /ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade comment="NAT Internet WAN"
-    ```
+    * **Paso 3: Enmascaramiento NAT para salida a Internet (`ether1`):**
+        * Ve a **IP → Firewall → NAT** y pulsa **Add New**:
+            * **Chain:** `srcnat`
+            * **Out. Interface:** `ether1`
+            * **Action:** `masquerade`
+            * **Comment:** *NAT Internet WAN*
+            * Pulsa **OK**.
 
-3. **Configuración de Interfaces y Enrutamiento en Router Backend (FW2):**
-    * Conéctate a la consola de FW2 y configura sus interfaces y su ruta por defecto:
+3. **Configuración de Interfaces, Enrutamiento y NAT en Router Backend (FW2) mediante WebFig:**
+    * Accede a **WebFig** de FW2 (desde `PCAdmin` en `http://192.168.100.1`) y configura sus interfaces, ruta por defecto y NAT:
 
-    ```routeros
-    # Asignar IP en ether1 (interfaz hacia la DMZ):
-    /ip address add address=192.168.101.2/24 interface=ether1 comment="IP DMZ Backend"
+    * **Paso 1: Asignación de Direcciones IP (`IP → Addresses`):**
+        * Pulsa **Add New** para la interfaz hacia la DMZ (`ether1`):
+            * **Address:** `192.168.101.2/24`
+            * **Interface:** `ether1`
+            * **Comment:** *IP DMZ Backend*
+            * Pulsa **OK**.
+        * Pulsa nuevamente **Add New** para la puerta de enlace de la red LAN (`ether2`):
+            * **Address:** `192.168.100.1/24`
+            * **Interface:** `ether2`
+            * **Comment:** *Puerta de enlace LAN*
+            * Pulsa **OK**.
 
-    # Asignar IP en ether2 (puerta de enlace de la red LAN):
-    /ip address add address=192.168.100.1/24 interface=ether2 comment="Puerta de enlace LAN"
+    * **Paso 2: Ruta por defecto hacia Internet (`IP → Routes`):**
+        * Ve a **IP → Routes** y pulsa **Add New** (el siguiente salto es `ether2` de FW1):
+            * **Dst. Address:** `0.0.0.0/0`
+            * **Gateway:** `192.168.101.1`
+            * **Comment:** *Ruta por defecto hacia Internet via FW1*
+            * Pulsa **OK**.
 
-    # Ruta por defecto hacia Internet: el siguiente salto es ether2 de FW1
-    /ip route add dst-address=0.0.0.0/0 gateway=192.168.101.1 comment="Ruta por defecto hacia Internet via FW1"
+    * **Paso 3: Enmascaramiento NAT para el tráfico saliente de la LAN (`IP → Firewall → NAT`):**
+        * Ve a **IP → Firewall → NAT** y pulsa **Add New**:
+            * **Chain:** `srcnat`
+            * **Out. Interface:** `ether1`
+            * **Action:** `masquerade`
+            * **Comment:** *NAT LAN hacia DMZ/WAN*
+            * Pulsa **OK**.
 
-    # Enmascaramiento NAT para el tráfico que sale de la LAN hacia la DMZ/Internet:
-    /ip firewall nat add chain=srcnat out-interface=ether1 action=masquerade comment="NAT LAN hacia DMZ/WAN"
-    ```
-
-4. **Ruta Estática de Retorno en Router Frontend (FW1):**
+4. **Ruta Estática de Retorno en Router Frontend (FW1) mediante WebFig:**
     * Para que FW1 sepa cómo reenviar tráfico hacia la red LAN interna (`192.168.100.0/24`), debemos indicarle que el siguiente salto es la interfaz DMZ de FW2:
-
-    ```routeros
-    # En la consola de FW1 (Frontend):
-    /ip route add dst-address=192.168.100.0/24 gateway=192.168.101.2 comment="Ruta hacia LAN interna via FW2"
-    ```
+    * En WebFig de **FW1**, ve a **IP → Routes** y pulsa **Add New**:
+        * **Dst. Address:** `192.168.100.0/24`
+        * **Gateway:** `192.168.101.2`
+        * **Comment:** *Ruta hacia LAN interna via FW2*
+        * Pulsa **OK**.
 
 5. **Verificación de Conectividad Base (Ping Bidireccional):**
     * Antes de encender los cortafuegos, comprueba que:
@@ -179,44 +199,112 @@ El laboratorio modela el entorno corporativo con la siguiente topología en GNS3
 !!! tip "Vídeo de Referencia: Configuración de los Routers"
     Sigue las directivas de filtrado y NAT explicadas en el siguiente vídeo:
     
-    * [Vídeo: MikroTik - DMZ con dos routers (Román Carceller)](https://youtu.be/CE_jU_-GPQo){:target="_blank"}
+    * [Vídeo: MikroTik - DMZ con dos routers (Román Carceller)](https://youtu.be/CE_jU_-GPQo){target="_blank"}
 
 #### 1. Publicación de Servicios Públicos en FW1 (Destination NAT)
 
-Desde WebFig o CLI en FW1, redirige las peticiones entrantes de Internet hacia los servidores de la DMZ:
+En **WebFig** de FW1, accede a **IP → Firewall → NAT** y pulsa **Add New** para redirigir las peticiones entrantes de Internet hacia los servidores de la DMZ:
 
-```routeros
-# Redirección del servicio Web HTTP (TCP 80):
-/ip firewall nat add chain=dstnat in-interface=ether1 protocol=tcp dst-port=80 action=dst-nat to-addresses=192.168.101.11 to-ports=80 comment="DNAT Web HTTP hacia 192.168.101.11"
+* **Regla DNAT Web HTTP hacia `Server Web` (Puerto 80):**
+    * **Chain:** `dstnat`
+    * **In. Interface:** `ether1`
+    * **Protocol:** `6 (tcp)`
+    * **Dst. Port:** `80`
+    * **Action:** `dst-nat`
+    * **To Addresses:** `192.168.101.11`
+    * **To Ports:** `80`
+    * **Comment:** *DNAT Web HTTP hacia 192.168.101.11*
+    * Pulsa **OK**.
 
-# Redirección del servicio FTP (TCP 21):
-/ip firewall nat add chain=dstnat in-interface=ether1 protocol=tcp dst-port=21 action=dst-nat to-addresses=192.168.101.12 to-ports=21 comment="DNAT FTP hacia 192.168.101.12"
-```
+* **Regla DNAT FTP hacia `Server FTP` (Puerto 21):**
+    * Pulsa nuevamente **Add New**:
+    * **Chain:** `dstnat`
+    * **In. Interface:** `ether1`
+    * **Protocol:** `6 (tcp)`
+    * **Dst. Port:** `21`
+    * **Action:** `dst-nat`
+    * **To Addresses:** `192.168.101.12`
+    * **To Ports:** `21`
+    * **Comment:** *DNAT FTP hacia 192.168.101.12*
+    * Pulsa **OK**.
 
 #### 2. Reglas de Filtrado en FW1 (`Filter Rules`)
 
-Aplica una política restrictiva (*Whitelisting*) en la cadena `forward` y securiza la cadena `input`:
+En **WebFig** de FW1, accede a **IP → Firewall → Filter Rules** y añade pulsando **Add New** las siguientes directivas, respetando rigurosamente su orden para aplicar una política restrictiva (*Whitelisting*) en la cadena `forward` y securizar la cadena `input`:
 
-```routeros
-# 1. SPI: Aceptar paquetes de conexiones ya establecidas y relacionadas
-/ip firewall filter add chain=forward connection-state=established,related action=accept comment="Aceptar retorno SPI forward"
-/ip firewall filter add chain=input connection-state=established,related action=accept comment="Aceptar retorno SPI input"
+1. **Regla 0 (SPI Forward - Conexiones Establecidas y Relacionadas):**
+    * **Chain:** `forward`
+    * **Connection State:** marca `established` y `related`
+    * **Action:** `accept`
+    * **Comment:** *Aceptar retorno SPI forward*
+    * Pulsa **OK**.
 
-# 2. Permitir peticiones hacia los servidores publicados en DMZ tras el DNAT
-/ip firewall filter add chain=forward in-interface=ether1 out-interface=ether2 dst-address=192.168.101.11 protocol=tcp dst-port=80 action=accept comment="Permitir HTTP hacia Server Web DMZ"
-/ip firewall filter add chain=forward in-interface=ether1 out-interface=ether2 dst-address=192.168.101.12 protocol=tcp dst-port=21 action=accept comment="Permitir FTP hacia Server FTP DMZ"
+2. **Regla 1 (SPI Input - Conexiones Establecidas y Relacionadas):**
+    * **Chain:** `input`
+    * **Connection State:** marca `established` y `related`
+    * **Action:** `accept`
+    * **Comment:** *Aceptar retorno SPI input*
+    * Pulsa **OK**.
 
-# 3. Permitir salida a Internet desde la DMZ y desde la LAN (tráfico saliente por ether1)
-/ip firewall filter add chain=forward out-interface=ether1 action=accept comment="Permitir salida hacia Internet WAN"
+3. **Regla 2 (Permitir HTTP hacia Server Web DMZ tras DNAT):**
+    * **Chain:** `forward`
+    * **In. Interface:** `ether1`
+    * **Out. Interface:** `ether2`
+    * **Dst. Address:** `192.168.101.11`
+    * **Protocol:** `6 (tcp)`
+    * **Dst. Port:** `80`
+    * **Action:** `accept`
+    * **Comment:** *Permitir HTTP hacia Server Web DMZ*
+    * Pulsa **OK**.
 
-# 4. Denegación por defecto en FORWARD (descartar cualquier intento de entrada directo)
-/ip firewall filter add chain=forward action=drop comment="FORWARD DROP: Descartar resto de trafico"
+4. **Regla 3 (Permitir FTP hacia Server FTP DMZ tras DNAT):**
+    * **Chain:** `forward`
+    * **In. Interface:** `ether1`
+    * **Out. Interface:** `ether2`
+    * **Dst. Address:** `192.168.101.12`
+    * **Protocol:** `6 (tcp)`
+    * **Dst. Port:** `21`
+    * **Action:** `accept`
+    * **Comment:** *Permitir FTP hacia Server FTP DMZ*
+    * Pulsa **OK**.
 
-# 5. Gestión del router FW1: permitir acceso SSH y WebFig solo desde host de gestion autorizado
-/ip firewall filter add chain=input src-address=192.168.122.1 protocol=tcp dst-port=80,8080,22 action=accept comment="Permitir gestion FW1 desde Host WAN"
-/ip firewall filter add chain=input in-interface=ether2 src-address=192.168.100.100 protocol=tcp dst-port=80,8080,22 action=accept comment="Permitir gestion FW1 desde PCAdmin"
-/ip firewall filter add chain=input action=drop comment="INPUT DROP: Bloquear resto de accesos al router"
-```
+5. **Regla 4 (Permitir salida a Internet desde DMZ y LAN):**
+    * **Chain:** `forward`
+    * **Out. Interface:** `ether1`
+    * **Action:** `accept`
+    * **Comment:** *Permitir salida hacia Internet WAN*
+    * Pulsa **OK**.
+
+6. **Regla 5 (Denegación por defecto en `forward`):**
+    * **Chain:** `forward`
+    * **Action:** `drop`
+    * **Comment:** *FORWARD DROP: Descartar resto de trafico*
+    * Pulsa **OK**.
+
+7. **Regla 6 (Gestión del router FW1 desde Host WAN autorizado):**
+    * **Chain:** `input`
+    * **Src. Address:** `192.168.122.1`
+    * **Protocol:** `6 (tcp)`
+    * **Dst. Port:** `80,8080,22`
+    * **Action:** `accept`
+    * **Comment:** *Permitir gestion FW1 desde Host WAN*
+    * Pulsa **OK**.
+
+8. **Regla 7 (Gestión del router FW1 desde `PCAdmin`):**
+    * **Chain:** `input`
+    * **In. Interface:** `ether2`
+    * **Src. Address:** `192.168.100.100`
+    * **Protocol:** `6 (tcp)`
+    * **Dst. Port:** `80,8080,22`
+    * **Action:** `accept`
+    * **Comment:** *Permitir gestion FW1 desde PCAdmin*
+    * Pulsa **OK**.
+
+9. **Regla 8 (Denegación por defecto en `input`):**
+    * **Chain:** `input`
+    * **Action:** `drop`
+    * **Comment:** *INPUT DROP: Bloquear resto de accesos al router*
+    * Pulsa **OK**.
 
 ---
 
@@ -226,47 +314,101 @@ El cortafuegos Backend debe custodiar de forma implacable la red LAN interna fre
 
 #### Reglas de Filtrado en FW2 (`Filter Rules`)
 
-Accede a FW2 (desde `PCAdmin` en `http://192.168.100.1`) y configura las siguientes reglas:
+Accede a **WebFig** de FW2 (desde `PCAdmin` en `http://192.168.100.1`), ve a **IP → Firewall → Filter Rules** y añade pulsando **Add New** las siguientes reglas respetando el orden:
 
-```routeros
-# 1. SPI: Aceptar conexiones establecidas y relacionadas
-/ip firewall filter add chain=forward connection-state=established,related action=accept comment="SPI forward establecido/relacionado"
-/ip firewall filter add chain=input connection-state=established,related action=accept comment="SPI input establecido/relacionado"
+1. **Regla 0 (SPI Forward - Conexiones Establecidas y Relacionadas):**
+    * **Chain:** `forward`
+    * **Connection State:** marca `established` y `related`
+    * **Action:** `accept`
+    * **Comment:** *SPI forward establecido/relacionado*
+    * Pulsa **OK**.
 
-# 2. Permitir que la LAN interna acceda a los servidores de la DMZ (HTTP y FTP para todos)
-/ip firewall filter add chain=forward in-interface=ether2 out-interface=ether1 dst-address=192.168.101.11 protocol=tcp dst-port=80 action=accept comment="Permitir LAN -> Server HTTP DMZ"
-/ip firewall filter add chain=forward in-interface=ether2 out-interface=ether1 dst-address=192.168.101.12 protocol=tcp dst-port=21 action=accept comment="Permitir LAN -> Server FTP DMZ"
+2. **Regla 1 (SPI Input - Conexiones Establecidas y Relacionadas):**
+    * **Chain:** `input`
+    * **Connection State:** marca `established` y `related`
+    * **Action:** `accept`
+    * **Comment:** *SPI input establecido/relacionado*
+    * Pulsa **OK**.
 
-# 3. REGLA DE GESTIÓN EXCLUSIVA SSH: Solo PCAdmin (192.168.100.100) puede administrar los servidores DMZ
-/ip firewall filter add chain=forward in-interface=ether2 out-interface=ether1 src-address=192.168.100.100 dst-address=192.168.101.11,192.168.101.12 protocol=tcp dst-port=22 action=accept comment="SSH DMZ solo permitido para PCAdmin"
+3. **Regla 2 (Acceso LAN al Servidor Web HTTP de la DMZ):**
+    * **Chain:** `forward`
+    * **In. Interface:** `ether2`
+    * **Out. Interface:** `ether1`
+    * **Dst. Address:** `192.168.101.11`
+    * **Protocol:** `6 (tcp)`
+    * **Dst. Port:** `80`
+    * **Action:** `accept`
+    * **Comment:** *Permitir LAN -> Server HTTP DMZ*
+    * Pulsa **OK**.
 
-# 4. Permitir salida a Internet general para los puestos de la LAN (navegación web, DNS)
-/ip firewall filter add chain=forward in-interface=ether2 out-interface=ether1 action=accept comment="Permitir salida LAN hacia Internet"
+4. **Regla 3 (Acceso LAN al Servidor FTP de la DMZ):**
+    * **Chain:** `forward`
+    * **In. Interface:** `ether2`
+    * **Out. Interface:** `ether1`
+    * **Dst. Address:** `192.168.101.12`
+    * **Protocol:** `6 (tcp)`
+    * **Dst. Port:** `21`
+    * **Action:** `accept`
+    * **Comment:** *Permitir LAN -> Server FTP DMZ*
+    * Pulsa **OK**.
 
-# 5. REGLA DE ORO DEL BACKEND: Bloquear tajantemente cualquier tráfico iniciado desde la DMZ hacia la LAN
-/ip firewall filter add chain=forward in-interface=ether1 out-interface=ether2 action=drop comment="REGLA DE ORO: Bloquear DMZ hacia LAN"
+5. **Regla 4 (Gestión Exclusiva SSH: Solo `PCAdmin` puede administrar los servidores DMZ):**
+    * **Chain:** `forward`
+    * **In. Interface:** `ether2`
+    * **Out. Interface:** `ether1`
+    * **Src. Address:** `192.168.100.100`
+    * **Dst. Address:** `192.168.101.11-192.168.101.12` *(en WebFig se indica como rango IP; también puedes crear dos reglas separadas, una para `192.168.101.11` y otra para `192.168.101.12`)*
+    * **Protocol:** `6 (tcp)`
+    * **Dst. Port:** `22`
+    * **Action:** `accept`
+    * **Comment:** *SSH DMZ solo permitido para PCAdmin*
+    * Pulsa **OK**.
 
-# 6. FORWARD DROP por defecto
-/ip firewall filter add chain=forward action=drop comment="FORWARD DROP: Descartar resto"
+6. **Regla 5 (Salida a Internet general para los puestos de la LAN):**
+    * **Chain:** `forward`
+    * **In. Interface:** `ether2`
+    * **Out. Interface:** `ether1`
+    * **Action:** `accept`
+    * **Comment:** *Permitir salida LAN hacia Internet*
+    * Pulsa **OK**.
 
-# 7. Gestión del Router FW2 (INPUT): Solo PCAdmin puede administrar FW2
-/ip firewall filter add chain=input in-interface=ether2 src-address=192.168.100.100 action=accept comment="Gestion FW2 exclusiva desde PCAdmin"
-/ip firewall filter add chain=input action=drop comment="INPUT DROP: Bloquear todo acceso no autorizado a FW2"
-```
+7. **Regla 6 (REGLA DE ORO DEL BACKEND: Bloquear tráfico iniciado desde DMZ hacia LAN):**
+    * **Chain:** `forward`
+    * **In. Interface:** `ether1`
+    * **Out. Interface:** `ether2`
+    * **Action:** `drop`
+    * **Comment:** *REGLA DE ORO: Bloquear DMZ hacia LAN*
+    * Pulsa **OK**.
+
+8. **Regla 7 (Denegación por defecto en `forward`):**
+    * **Chain:** `forward`
+    * **Action:** `drop`
+    * **Comment:** *FORWARD DROP: Descartar resto*
+    * Pulsa **OK**.
+
+9. **Regla 8 (Gestión del Router FW2 exclusiva desde `PCAdmin`):**
+    * **Chain:** `input`
+    * **In. Interface:** `ether2`
+    * **Src. Address:** `192.168.100.100`
+    * **Action:** `accept`
+    * **Comment:** *Gestion FW2 exclusiva desde PCAdmin*
+    * Pulsa **OK**.
+
+10. **Regla 9 (Denegación por defecto en `input`):**
+    * **Chain:** `input`
+    * **Action:** `drop`
+    * **Comment:** *INPUT DROP: Bloquear todo acceso no autorizado a FW2*
+    * Pulsa **OK**.
 
 ---
 
 ### Fase 4: Reto Evaluativo de Consolidación ("Configuración de un FW")
 
-Para homologar la configuración con el estándar de evaluación del módulo, ajustaremos el puerto del servicio WebFig del router y aplicaremos las directivas específicas de la actividad evaluativa:
+Para homologar la configuración con el estándar de evaluación del módulo, ajustaremos el puerto del servicio WebFig de ambos routers y aplicaremos las directivas específicas de la actividad evaluativa:
 
-1. **Cambio de puerto del servicio WebFig:**
+1. **Cambio de puerto del servicio WebFig (en FW1 y FW2):**
     * Por defecto, WebFig escucha en el puerto TCP 80. Para evitar conflictos con servidores web y dificultar escaneos automáticos, en RouterOS es buena práctica cambiar el puerto a `8080`:
-    * En WebFig: **IP → Services → www** → cambiar `Port: 8080`.
-    * O por consola:
-        ```routeros
-        /ip service set www port=8080
-        ```
+    * En **WebFig** (tanto en FW1 como en FW2): ve a **IP → Services**, haz clic sobre **`www`**, cambia **`Port:`** a `8080` y pulsa **OK**.
     * A partir de este momento, el acceso a la interfaz gráfica se realizará mediante `http://<IP_ROUTER>:8080`.
 
 2. **Matriz de requerimientos finales del reto:**
@@ -354,9 +496,10 @@ Responde con criterio profesional a las siguientes preguntas:
 
 Presenta los siguientes elementos para la evaluación de la práctica:
 
-1. **Archivos de Respaldo de Configuración:**
-    * Exportación del archivo de respaldo de RouterOS sin cifrar del Cortafuegos Frontend: `fw_frontend.backup` (o script de exportación `fw_frontend.rsc`).
-    * Exportación del archivo de respaldo de RouterOS del Cortafuegos Backend: `fw_backend.backup` (o script de exportación `fw_backend.rsc`).
+1. **Archivos de Respaldo de Configuración (desde WebFig):**
+    * En **Files → Backup** de cada router, crea una copia de seguridad marcando **Don't Encrypt** y descárgala pulsando **Download**:
+        * Cortafuegos Frontend (FW1): `fw_frontend.backup`.
+        * Cortafuegos Backend (FW2): `fw_backend.backup`.
 2. **Memoria Técnica en PDF:**
     * **Portada:** Título de la práctica, datos del alumno y fecha.
     * **Captura del Escenario en GNS3:** Topología en ejecución con todas las máquinas encendidas e interfaces etiquetadas.
