@@ -52,8 +52,8 @@ graph TD
         WAN["INTERNET / WAN<br>(192.168.122.0/24)"]
     end
 
-    subgraph FW1Zone ["Cortafuegos Perimetral Externo"]
-        FW1["ROUTER FRONTEND (FW1)<br>ether1: 192.168.122.2 (WAN)<br>ether2: 192.168.101.1 (DMZ)"]
+    subgraph FrontendZone ["Cortafuegos Perimetral Externo"]
+        MkTkFrontend["MkTkFrontend<br>ether1: 192.168.122.2 (WAN)<br>ether2: 192.168.101.1 (DMZ)"]
     end
 
     subgraph DMZZone ["Zona Desmilitarizada / DMZ (192.168.101.0/24)"]
@@ -61,8 +61,8 @@ graph TD
         FTP["Server FTP<br>192.168.101.12/24"]
     end
 
-    subgraph FW2Zone ["Cortafuegos Interno Backend"]
-        FW2["ROUTER BACKEND (FW2)<br>ether1: 192.168.101.2 (DMZ)<br>ether2: 192.168.100.1 (LAN)"]
+    subgraph BackendZone ["Cortafuegos Interno Backend"]
+        MkTkBAckend["MkTkBAckend<br>ether1: 192.168.101.2 (DMZ)<br>ether2: 192.168.100.1 (LAN)"]
     end
 
     subgraph LANZone ["Red Corporativa / LAN (192.168.100.0/24)"]
@@ -70,18 +70,18 @@ graph TD
         User["PCEscritorio (Usuario)<br>192.168.100.150/24"]
     end
 
-    WAN --- FW1
-    FW1 --- Web
-    FW1 --- FTP
-    Web --- FW2
-    FTP --- FW2
-    FW2 --- Admin
-    FW2 --- User
+    WAN --- MkTkFrontend
+    MkTkFrontend --- Web
+    MkTkFrontend --- FTP
+    Web --- MkTkBAckend
+    FTP --- MkTkBAckend
+    MkTkBAckend --- Admin
+    MkTkBAckend --- User
 
     style WANZone fill:#ffebee,stroke:#e53935,stroke-width:1px
-    style FW1Zone fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
+    style FrontendZone fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
     style DMZZone fill:#fff8e1,stroke:#ffa000,stroke-width:1px
-    style FW2Zone fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
+    style BackendZone fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
     style LANZone fill:#e8f5e9,stroke:#43a047,stroke-width:1px
 ```
 
@@ -100,10 +100,10 @@ El laboratorio modela el entorno corporativo con la siguiente topología en GNS3
 
 | Nodo / Dispositivo | Interfaz | Dirección IP | Máscara | Puerta de Enlace (GW) | Rol en el Laboratorio |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Router Frontend (FW1)** | `ether1` (WAN) | Dinámica DHCP / `192.168.122.2` | `/24` | virbr0 (`192.168.122.1`) | Conexión externa a Internet. |
-| **Router Frontend (FW1)** | `ether2` (DMZ) | `192.168.101.1` | `/24` | -- | Enlace DMZ hacia servidores y FW2. |
-| **Router Backend (FW2)** | `ether1` (DMZ) | `192.168.101.2` | `/24` | `192.168.101.1` | Enlace DMZ hacia FW1. |
-| **Router Backend (FW2)** | `ether2` (LAN) | `192.168.100.1` | `/24` | -- | Puerta de enlace de la red LAN. |
+| **MkTkFrontend** | `ether1` (WAN) | Dinámica DHCP / `192.168.122.2` | `/24` | virbr0 (`192.168.122.1`) | Conexión externa a Internet. |
+| **MkTkFrontend** | `ether2` (DMZ) | `192.168.101.1` | `/24` | -- | Enlace DMZ hacia servidores y `MkTkBAckend`. |
+| **MkTkBAckend** | `ether1` (DMZ) | `192.168.101.2` | `/24` | `192.168.101.1` | Enlace DMZ hacia `MkTkFrontend`. |
+| **MkTkBAckend** | `ether2` (LAN) | `192.168.100.1` | `/24` | -- | Puerta de enlace de la red LAN. |
 | **Server Web HTTP** | `eth0` | `192.168.101.11` | `/24` | `192.168.101.1` | Servidor Apache (puertos TCP 80 y 22). |
 | **Server FTP** | `eth0` | `192.168.101.12` | `/24` | `192.168.101.1` | Servidor FTP vsftpd (puertos TCP 21 y 22). |
 | **PCAdmin** | `eth0` | `192.168.100.100` | `/24` | `192.168.100.1` | Equipo autorizado de administración de red. |
@@ -127,8 +127,8 @@ El laboratorio modela el entorno corporativo con la siguiente topología en GNS3
     
     * [Vídeo: MikroTik - DMZ con dos routers - Preparación del escenario (Román Carceller)](https://youtu.be/W1brUTTIemA){target="_blank"}
 
-2. **Configuración de Interfaces y NAT en Router Frontend (FW1) mediante WebFig:**
-    * Accede al entorno gráfico **WebFig** de FW1 desde el navegador de la máquina anfitriona o de `PCINET` apuntando a la IP asignada por DHCP a `ether1` (por ejemplo, `http://192.168.122.2`).
+2. **Configuración de Interfaces y NAT en `MkTkFrontend` mediante WebFig:**
+    * Accede al entorno gráfico **WebFig** de `MkTkFrontend` desde el navegador de la máquina anfitriona o de `PCINET` apuntando a la IP asignada por DHCP a `ether1` (por ejemplo, `http://192.168.122.2`). Puedes hacer los pasos siguientes con QuickSet 
 
     * **Paso 1: Cliente DHCP en la interfaz WAN (`ether1`):**
         * Ve a **IP → DHCP Client** y verifica que existe un cliente activo en `ether1` (si no existe, pulsa **Add New**, selecciona `Interface:` `ether1`, asegúrate de que esté habilitado y pulsa **OK** para recibir IP y puerta de enlace de Internet).
@@ -137,7 +137,7 @@ El laboratorio modela el entorno corporativo con la siguiente topología en GNS3
         * Ve a **IP → Addresses** y pulsa **Add New**:
             * **Address:** `192.168.101.1/24`
             * **Interface:** `ether2`
-            * **Comment:** *IP DMZ Frontend*
+            * **Comment:** *IP DMZ MkTkFrontend*
             * Pulsa **OK**.
 
     * **Paso 3: Enmascaramiento NAT para salida a Internet (`ether1`):**
@@ -148,67 +148,69 @@ El laboratorio modela el entorno corporativo con la siguiente topología en GNS3
             * **Comment:** *NAT Internet WAN*
             * Pulsa **OK**.
 
-3. **Configuración de Interfaces, Enrutamiento y NAT en Router Backend (FW2) mediante WebFig:**
-    * Accede a **WebFig** de FW2 (desde `PCAdmin` en `http://192.168.100.1`) y configura sus interfaces, ruta por defecto y NAT:
+3. **Configuración de Interfaces, Enrutamiento y NAT en `MkTkBAckend` mediante WebFig:**
 
-    * **Paso 1: Asignación de Direcciones IP (`IP → Addresses`):**
-        * Pulsa **Add New** para la interfaz hacia la DMZ (`ether1`):
-            * **Address:** `192.168.101.2/24`
-            * **Interface:** `ether1`
-            * **Comment:** *IP DMZ Backend*
-            * Pulsa **OK**.
-        * Pulsa nuevamente **Add New** para la puerta de enlace de la red LAN (`ether2`):
+    Para poder configurar el `MkTkBAckend` tendrás que conectarlo primero a la nube NAT y acceder a él desde tu host. Después asignale IP a ether 2 y conéctate a él desde PCAdmin. Una vez tengas gestión desde PCAdmin puedes desconectarlo de la nube NAT y conectaro en su lugar. Aquí te muestro los pasos:
+
+    * **Paso 1: Asignación de IP LAN (`IP → Addresses`):**
+        * Pulsa **Add New** para la puerta de enlace de la red LAN (`ether2`):
             * **Address:** `192.168.100.1/24`
             * **Interface:** `ether2`
             * **Comment:** *Puerta de enlace LAN*
             * Pulsa **OK**.
+        * Comprueba que te puedes conectar al router desde `PCAdmin` en `http://192.168.100.1` y continúa la configuración desde ahí y configura el otro interfaz, ruta por defecto y NAT.
+
+    * **Paso 2: Asignación de IP DMZ (`IP → Addresses`):**
+        * Pulsa **Add New** para la interfaz hacia la DMZ (`ether1`):
+            * **Address:** `192.168.101.2/24`
+            * **Interface:** `ether1`
+            * **Comment:** *IP DMZ MkTkBAckend*
+            * Pulsa **OK**.
 
     * **Paso 2: Ruta por defecto hacia Internet (`IP → Routes`):**
-        * Ve a **IP → Routes** y pulsa **Add New** (el siguiente salto es `ether2` de FW1):
+        * Ve a **IP → Routes** y pulsa **Add New** (el siguiente salto es `ether2` de `MkTkFrontend`):
             * **Dst. Address:** `0.0.0.0/0`
             * **Gateway:** `192.168.101.1`
-            * **Comment:** *Ruta por defecto hacia Internet via FW1*
+            * **Comment:** *Ruta por defecto hacia Internet via MkTkFrontend*
             * Pulsa **OK**.
 
-    * **Paso 3: Enmascaramiento NAT para el tráfico saliente de la LAN (`IP → Firewall → NAT`):**
-        * Ve a **IP → Firewall → NAT** y pulsa **Add New**:
-            * **Chain:** `srcnat`
-            * **Out. Interface:** `ether1`
-            * **Action:** `masquerade`
-            * **Comment:** *NAT LAN hacia DMZ/WAN*
-            * Pulsa **OK**.
-
-4. **Ruta Estática de Retorno en Router Frontend (FW1) mediante WebFig:**
-    * Para que FW1 sepa cómo reenviar tráfico hacia la red LAN interna (`192.168.100.0/24`), debemos indicarle que el siguiente salto es la interfaz DMZ de FW2:
-    * En WebFig de **FW1**, ve a **IP → Routes** y pulsa **Add New**:
+4. **Ruta Estática de Retorno en `MkTkFrontend` mediante WebFig:**
+    * Para que `MkTkFrontend` sepa cómo reenviar tráfico hacia la red LAN interna (`192.168.100.0/24`), debemos indicarle que el siguiente salto es la interfaz DMZ de `MkTkBAckend`:
+    * En WebFig de **`MkTkFrontend`**, ve a **IP → Routes** y pulsa **Add New**:
         * **Dst. Address:** `192.168.100.0/24`
         * **Gateway:** `192.168.101.2`
-        * **Comment:** *Ruta hacia LAN interna via FW2*
+        * **Comment:** *Ruta hacia LAN interna via MkTkBAckend*
         * Pulsa **OK**.
 
 5. **Verificación de Conectividad Base (Ping Bidireccional):**
     * Antes de encender los cortafuegos, comprueba que:
-        * Desde `PCAdmin` (`192.168.100.100`) puedes hacer ping a `192.168.101.11` (Server Web), a `192.168.101.1` (FW1) y a Internet (`8.8.8.8` o `192.168.122.1`).
-        * Desde `Server Web` (`192.168.101.11`) puedes hacer ping a Internet y a los routers.
+        * Desde `PCAdmin` (`192.168.100.100`) puedes hacer ping a `192.168.101.11` (Server Web), a `192.168.101.1` (`MkTkFrontend`) y a Internet (`8.8.8.8` o `192.168.122.1`).
+        * Desde `Server Web` (`192.168.101.11`) y `Server FTP` (`192.168.101.12`) puedes hacer ping a Internet y a los routers.
     * Con el enrutamiento verificado, podemos proceder a blindar ambos dispositivos.
 
 ---
 
-### Fase 2: Configuración del Cortafuegos Perimetral Frontend (FW1)
+### Fase 2: Configuración del Cortafuegos Perimetral `MkTkFrontend`
 
 !!! tip "Vídeo de Referencia: Configuración de los Routers"
     Sigue las directivas de filtrado y NAT explicadas en el siguiente vídeo:
     
     * [Vídeo: MikroTik - DMZ con dos routers (Román Carceller)](https://youtu.be/CE_jU_-GPQo){target="_blank"}
 
-#### 1. Publicación de Servicios Públicos en FW1 (Destination NAT)
+#### 1. Publicación de Servicios Públicos en `MkTkFrontend` (Destination NAT)
 
-En **WebFig** de FW1, accede a **IP → Firewall → NAT** y pulsa **Add New** para redirigir las peticiones entrantes de Internet hacia los servidores de la DMZ:
+
+!!! tip **Cambio de puerto del servicio WebFig en `MkTkFrontend`:**
+    * Por defecto, WebFig escucha en el puerto TCP 80. Para evitar conflictos con servidores web y dificultar escaneos automáticos, en RouterOS es buena práctica cambiar el puerto a `8080`:
+    * En **WebFig** (tanto en `MkTkFrontend` ve a **IP → Services**, haz clic sobre **`www`**, cambia **`Port:`** a `8080` y pulsa **OK**.
+    * A partir de este momento, el acceso a la interfaz gráfica se realizará mediante `http://<IP_ROUTER>:8080`.
+    
+En **WebFig** de `MkTkFrontend`, accede a **IP → Firewall → NAT** y pulsa **Add New** para redirigir las peticiones entrantes de Internet hacia los servidores de la DMZ:
 
 * **Regla DNAT Web HTTP hacia `Server Web` (Puerto 80):**
     * **Chain:** `dstnat`
     * **In. Interface:** `ether1`
-    * **Protocol:** `6 (tcp)`
+    * **Protocol:** `tcp`
     * **Dst. Port:** `80`
     * **Action:** `dst-nat`
     * **To Addresses:** `192.168.101.11`
@@ -220,7 +222,7 @@ En **WebFig** de FW1, accede a **IP → Firewall → NAT** y pulsa **Add New** p
     * Pulsa nuevamente **Add New**:
     * **Chain:** `dstnat`
     * **In. Interface:** `ether1`
-    * **Protocol:** `6 (tcp)`
+    * **Protocol:** `tcp`
     * **Dst. Port:** `21`
     * **Action:** `dst-nat`
     * **To Addresses:** `192.168.101.12`
@@ -228,9 +230,11 @@ En **WebFig** de FW1, accede a **IP → Firewall → NAT** y pulsa **Add New** p
     * **Comment:** *DNAT FTP hacia 192.168.101.12*
     * Pulsa **OK**.
 
-#### 2. Reglas de Filtrado en FW1 (`Filter Rules`)
+* Comprueba desde el host que accediendo a los servicios http y ftp en `IP_MikroTikFrontend` recibes respuesta de los servidores.
 
-En **WebFig** de FW1, accede a **IP → Firewall → Filter Rules** y añade pulsando **Add New** las siguientes directivas, respetando rigurosamente su orden para aplicar una política restrictiva (*Whitelisting*) en la cadena `forward` y securizar la cadena `input`:
+#### 2. Reglas de Filtrado en `MkTkFrontend` (`Filter Rules`)
+
+En **WebFig** de `MkTkFrontend`, accede a **IP → Firewall → Filter Rules** y añade pulsando **Add New** las siguientes directivas, respetando rigurosamente su orden para aplicar una política restrictiva (*Whitelisting*) en la cadena `forward` y securizar la cadena `input`:
 
 1. **Regla 0 (SPI Forward - Conexiones Establecidas y Relacionadas):**
     * **Chain:** `forward`
@@ -251,7 +255,7 @@ En **WebFig** de FW1, accede a **IP → Firewall → Filter Rules** y añade pul
     * **In. Interface:** `ether1`
     * **Out. Interface:** `ether2`
     * **Dst. Address:** `192.168.101.11`
-    * **Protocol:** `6 (tcp)`
+    * **Protocol:** `tcp`
     * **Dst. Port:** `80`
     * **Action:** `accept`
     * **Comment:** *Permitir HTTP hacia Server Web DMZ*
@@ -262,7 +266,7 @@ En **WebFig** de FW1, accede a **IP → Firewall → Filter Rules** y añade pul
     * **In. Interface:** `ether1`
     * **Out. Interface:** `ether2`
     * **Dst. Address:** `192.168.101.12`
-    * **Protocol:** `6 (tcp)`
+    * **Protocol:** `tcp`
     * **Dst. Port:** `21`
     * **Action:** `accept`
     * **Comment:** *Permitir FTP hacia Server FTP DMZ*
@@ -281,23 +285,23 @@ En **WebFig** de FW1, accede a **IP → Firewall → Filter Rules** y añade pul
     * **Comment:** *FORWARD DROP: Descartar resto de trafico*
     * Pulsa **OK**.
 
-7. **Regla 6 (Gestión del router FW1 desde Host WAN autorizado):**
+7. **Regla 6 (Gestión del router `MkTkFrontend` desde Host WAN autorizado):**
     * **Chain:** `input`
     * **Src. Address:** `192.168.122.1`
-    * **Protocol:** `6 (tcp)`
-    * **Dst. Port:** `80,8080,22`
+    * **Protocol:** `tcp`
+    * **Dst. Port:** `8080,22`
     * **Action:** `accept`
-    * **Comment:** *Permitir gestion FW1 desde Host WAN*
+    * **Comment:** *Permitir gestion MkTkFrontend desde Host WAN*
     * Pulsa **OK**.
 
-8. **Regla 7 (Gestión del router FW1 desde `PCAdmin`):**
+8. **Regla 7 (Gestión del router `MkTkFrontend` desde `PCAdmin`):**
     * **Chain:** `input`
     * **In. Interface:** `ether2`
     * **Src. Address:** `192.168.100.100`
-    * **Protocol:** `6 (tcp)`
-    * **Dst. Port:** `80,8080,22`
+    * **Protocol:** `tcp`
+    * **Dst. Port:** `8080,22`
     * **Action:** `accept`
-    * **Comment:** *Permitir gestion FW1 desde PCAdmin*
+    * **Comment:** *Permitir gestion MkTkFrontend desde PCAdmin*
     * Pulsa **OK**.
 
 9. **Regla 8 (Denegación por defecto en `input`):**
@@ -308,13 +312,13 @@ En **WebFig** de FW1, accede a **IP → Firewall → Filter Rules** y añade pul
 
 ---
 
-### Fase 3: Configuración del Cortafuegos Interno Backend (FW2)
+### Fase 3: Configuración del Cortafuegos Interno `MkTkBAckend`
 
 El cortafuegos Backend debe custodiar de forma implacable la red LAN interna frente a cualquier tráfico procedente de la DMZ o del exterior.
 
-#### Reglas de Filtrado en FW2 (`Filter Rules`)
+#### Reglas de Filtrado en `MkTkBAckend` (`Filter Rules`)
 
-Accede a **WebFig** de FW2 (desde `PCAdmin` en `http://192.168.100.1`), ve a **IP → Firewall → Filter Rules** y añade pulsando **Add New** las siguientes reglas respetando el orden:
+Accede a **WebFig** de `MkTkBAckend` (desde `PCAdmin` en `http://192.168.100.1`), ve a **IP → Firewall → Filter Rules** y añade pulsando **Add New** las siguientes reglas respetando el orden:
 
 1. **Regla 0 (SPI Forward - Conexiones Establecidas y Relacionadas):**
     * **Chain:** `forward`
@@ -335,7 +339,7 @@ Accede a **WebFig** de FW2 (desde `PCAdmin` en `http://192.168.100.1`), ve a **I
     * **In. Interface:** `ether2`
     * **Out. Interface:** `ether1`
     * **Dst. Address:** `192.168.101.11`
-    * **Protocol:** `6 (tcp)`
+    * **Protocol:** `tcp`
     * **Dst. Port:** `80`
     * **Action:** `accept`
     * **Comment:** *Permitir LAN -> Server HTTP DMZ*
@@ -346,7 +350,7 @@ Accede a **WebFig** de FW2 (desde `PCAdmin` en `http://192.168.100.1`), ve a **I
     * **In. Interface:** `ether2`
     * **Out. Interface:** `ether1`
     * **Dst. Address:** `192.168.101.12`
-    * **Protocol:** `6 (tcp)`
+    * **Protocol:** `tcp`
     * **Dst. Port:** `21`
     * **Action:** `accept`
     * **Comment:** *Permitir LAN -> Server FTP DMZ*
@@ -358,7 +362,7 @@ Accede a **WebFig** de FW2 (desde `PCAdmin` en `http://192.168.100.1`), ve a **I
     * **Out. Interface:** `ether1`
     * **Src. Address:** `192.168.100.100`
     * **Dst. Address:** `192.168.101.11-192.168.101.12` *(en WebFig se indica como rango IP; también puedes crear dos reglas separadas, una para `192.168.101.11` y otra para `192.168.101.12`)*
-    * **Protocol:** `6 (tcp)`
+    * **Protocol:** `tcp`
     * **Dst. Port:** `22`
     * **Action:** `accept`
     * **Comment:** *SSH DMZ solo permitido para PCAdmin*
@@ -386,18 +390,18 @@ Accede a **WebFig** de FW2 (desde `PCAdmin` en `http://192.168.100.1`), ve a **I
     * **Comment:** *FORWARD DROP: Descartar resto*
     * Pulsa **OK**.
 
-9. **Regla 8 (Gestión del Router FW2 exclusiva desde `PCAdmin`):**
+9. **Regla 8 (Gestión del Router `MkTkBAckend` exclusiva desde `PCAdmin`):**
     * **Chain:** `input`
     * **In. Interface:** `ether2`
     * **Src. Address:** `192.168.100.100`
     * **Action:** `accept`
-    * **Comment:** *Gestion FW2 exclusiva desde PCAdmin*
+    * **Comment:** *Gestion MkTkBAckend exclusiva desde PCAdmin*
     * Pulsa **OK**.
 
 10. **Regla 9 (Denegación por defecto en `input`):**
     * **Chain:** `input`
     * **Action:** `drop`
-    * **Comment:** *INPUT DROP: Bloquear todo acceso no autorizado a FW2*
+    * **Comment:** *INPUT DROP: Bloquear todo acceso no autorizado a MkTkBAckend*
     * Pulsa **OK**.
 
 ---
@@ -405,11 +409,6 @@ Accede a **WebFig** de FW2 (desde `PCAdmin` en `http://192.168.100.1`), ve a **I
 ### Fase 4: Reto Evaluativo de Consolidación ("Configuración de un FW")
 
 Para homologar la configuración con el estándar de evaluación del módulo, ajustaremos el puerto del servicio WebFig de ambos routers y aplicaremos las directivas específicas de la actividad evaluativa:
-
-1. **Cambio de puerto del servicio WebFig (en FW1 y FW2):**
-    * Por defecto, WebFig escucha en el puerto TCP 80. Para evitar conflictos con servidores web y dificultar escaneos automáticos, en RouterOS es buena práctica cambiar el puerto a `8080`:
-    * En **WebFig** (tanto en FW1 como en FW2): ve a **IP → Services**, haz clic sobre **`www`**, cambia **`Port:`** a `8080` y pulsa **OK**.
-    * A partir de este momento, el acceso a la interfaz gráfica se realizará mediante `http://<IP_ROUTER>:8080`.
 
 2. **Matriz de requerimientos finales del reto:**
     * **Desde INET (Internet):**
@@ -435,22 +434,22 @@ Ejecuta el protocolo sistemático de pruebas desde cada uno de los nodos para au
 
 | Prueba | Comando / URL | Resultado Esperado | ¿Superada? | Justificación Técnica |
 | :--- | :--- | :--- | :---: | :--- |
-| **P1.1** | `http://192.168.100.1:8080` | **Acceso OK a WebFig FW2** | | Permitido en INPUT FW2 por IP de origen. |
-| **P1.2** | `http://192.168.101.11` | **Página de Apache OK** | | Permitido en FORWARD FW2 hacia DMZ HTTP. |
-| **P1.3** | `ftp://192.168.101.12` | **Acceso FTP OK** | | Permitido en FORWARD FW2 hacia DMZ FTP. |
-| **P1.4** | `ssh admin@192.168.100.1` | **Acceso SSH OK a FW2** | | Autorizado en INPUT FW2. |
-| **P1.5** | `ssh debian@192.168.101.11` | **Acceso SSH OK a Server Web** | | Autorizado en FORWARD FW2 para PCAdmin. |
-| **P1.6** | `ssh debian@192.168.101.12` | **Acceso SSH OK a Server FTP** | | Autorizado en FORWARD FW2 para PCAdmin. |
+| **P1.1** | `http://192.168.100.1:8080` | **Acceso OK a WebFig `MkTkBAckend`** | | Permitido en INPUT `MkTkBAckend` por IP de origen. |
+| **P1.2** | `http://192.168.101.11` | **Página de Apache OK** | | Permitido en FORWARD `MkTkBAckend` hacia DMZ HTTP. |
+| **P1.3** | `ftp://192.168.101.12` | **Acceso FTP OK** | | Permitido en FORWARD `MkTkBAckend` hacia DMZ FTP. |
+| **P1.4** | `ssh admin@192.168.100.1` | **Acceso SSH OK a `MkTkBAckend`** | | Autorizado en INPUT `MkTkBAckend`. |
+| **P1.5** | `ssh debian@192.168.101.11` | **Acceso SSH OK a Server Web** | | Autorizado en FORWARD `MkTkBAckend` para PCAdmin. |
+| **P1.6** | `ssh debian@192.168.101.12` | **Acceso SSH OK a Server FTP** | | Autorizado en FORWARD `MkTkBAckend` para PCAdmin. |
 | **P1.7** | `ping -c 3 8.8.8.8` (o `192.168.122.100`) | **Respuesta ICMP OK** | | Tráfico saliente a Internet permitido con NAT. |
 
 ### 2. Pruebas desde `PCEscritorio` (`192.168.100.150`)
 
 | Prueba | Comando / URL | Resultado Esperado | ¿Superada? | Justificación Técnica |
 | :--- | :--- | :--- | :---: | :--- |
-| **P2.1** | `http://192.168.100.1:8080` | **SIN ACCESO / Bloqueado** | | INPUT FW2 descarta peticiones que no sean de PCAdmin. |
+| **P2.1** | `http://192.168.100.1:8080` | **SIN ACCESO / Bloqueado** | | INPUT `MkTkBAckend` descarta peticiones que no sean de PCAdmin. |
 | **P2.2** | `http://192.168.101.11` | **Página de Apache OK** | | Tráfico web autorizado para toda la LAN. |
 | **P2.3** | `ftp://192.168.101.12` | **Acceso FTP OK** | | Tráfico FTP autorizado para toda la LAN. |
-| **P2.4** | `ssh admin@192.168.100.1` | **SIN ACCESO / Bloqueado** | | INPUT FW2 descarta intentos de administración. |
+| **P2.4** | `ssh admin@192.168.100.1` | **SIN ACCESO / Bloqueado** | | INPUT `MkTkBAckend` descarta intentos de administración. |
 | **P2.5** | `ssh debian@192.168.101.11` | **SIN ACCESO / Bloqueado** | | Regla SSH DMZ restringe origen a 192.168.100.100. |
 | **P2.6** | `ssh debian@192.168.101.12` | **SIN ACCESO / Bloqueado** | | Regla SSH DMZ restringe origen a 192.168.100.100. |
 | **P2.7** | `ping -c 3 8.8.8.8` (o `192.168.122.100`) | **Respuesta ICMP OK** | | Salida a Internet autorizada. |
@@ -459,21 +458,21 @@ Ejecuta el protocolo sistemático de pruebas desde cada uno de los nodos para au
 
 | Prueba | Comando / URL | Resultado Esperado | ¿Superada? | Justificación Técnica |
 | :--- | :--- | :--- | :---: | :--- |
-| **P3.1** | `http://192.168.122.2:8080` | **SIN ACCESO / Bloqueado** | | Bloqueado en INPUT FW1. |
-| **P3.2** | `http://192.168.122.2` (puerto 80) | **Página de Apache OK** | | DNAT en FW1 hacia 192.168.101.11:80. |
-| **P3.3** | `ftp://192.168.122.2` (puerto 21) | **Acceso FTP OK** | | DNAT en FW1 hacia 192.168.101.12:21. |
-| **P3.4** | `ssh admin@192.168.122.2` | **SIN ACCESO / Bloqueado** | | Bloqueado en INPUT FW1 (salvo si coincide con IP host autorizada). |
-| **P3.5** | `ssh debian@192.168.101.11` | **SIN ACCESO / Bloqueado** | | No hay DNAT para SSH en FW1 y forward bloqueado. |
-| **P3.6** | `ping 192.168.100.100` | **SIN ACCESO / Bloqueado** | | FORWARD DROP en FW1 descarta paquetes hacia LAN. |
+| **P3.1** | `http://192.168.122.2:8080` | **SIN ACCESO / Bloqueado** | | Bloqueado en INPUT `MkTkFrontend`. |
+| **P3.2** | `http://192.168.122.2` (puerto 80) | **Página de Apache OK** | | DNAT en `MkTkFrontend` hacia 192.168.101.11:80. |
+| **P3.3** | `ftp://192.168.122.2` (puerto 21) | **Acceso FTP OK** | | DNAT en `MkTkFrontend` hacia 192.168.101.12:21. |
+| **P3.4** | `ssh admin@192.168.122.2` | **SIN ACCESO / Bloqueado** | | Bloqueado en INPUT `MkTkFrontend` (salvo si coincide con IP host autorizada). |
+| **P3.5** | `ssh debian@192.168.101.11` | **SIN ACCESO / Bloqueado** | | No hay DNAT para SSH en `MkTkFrontend` y forward bloqueado. |
+| **P3.6** | `ping 192.168.100.100` | **SIN ACCESO / Bloqueado** | | FORWARD DROP en `MkTkFrontend` descarta paquetes hacia LAN. |
 
 ### 4. Pruebas desde los Servidores DMZ (`192.168.101.11` y `101.12`)
 
 | Prueba | Comando / Acción | Resultado Esperado | ¿Superada? | Justificación Técnica |
 | :--- | :--- | :--- | :---: | :--- |
-| **P4.1** | `ping -c 3 192.168.100.100` | **¡BLOQUEADO! (0% éxito)** | | Bloqueado por regla de oro en FORWARD FW2. |
-| **P4.2** | `ping -c 3 192.168.100.150` | **¡BLOQUEADO! (0% éxito)** | | Bloqueado por regla de oro en FORWARD FW2. |
-| **P4.3** | `ssh admin@192.168.101.2` (o FW1) | **SIN ACCESO / Bloqueado** | | Bloqueado en INPUT del cortafuegos. |
-| **P4.4** | `ping -c 3 192.168.122.100` | **Respuesta ICMP OK** | | Salida autorizada hacia Internet a través de FW1. |
+| **P4.1** | `ping -c 3 192.168.100.100` | **¡BLOQUEADO! (0% éxito)** | | Bloqueado por regla de oro en FORWARD `MkTkBAckend`. |
+| **P4.2** | `ping -c 3 192.168.100.150` | **¡BLOQUEADO! (0% éxito)** | | Bloqueado por regla de oro en FORWARD `MkTkBAckend`. |
+| **P4.3** | `ssh admin@192.168.101.2` (o `MkTkFrontend`) | **SIN ACCESO / Bloqueado** | | Bloqueado en INPUT del cortafuegos. |
+| **P4.4** | `ping -c 3 192.168.122.100` | **Respuesta ICMP OK** | | Salida autorizada hacia Internet a través de `MkTkFrontend`. |
 
 ---
 
@@ -484,9 +483,9 @@ Responde con criterio profesional a las siguientes preguntas:
 1. **Defensa en Profundidad frente a Compromiso Total de la DMZ:**
     * Imagina que un atacante logra comprometer con privilegios de `root` el servidor Apache (`192.168.101.11`). Analiza qué dispositivos y directivas de red evitan que dicho atacante pueda acceder o escanear los equipos de la LAN corporativa (`192.168.100.0/24`). ¿Qué tendría que conseguir vulnerar el atacante a continuación para poner un pie en la LAN?
 2. **Coexistencia entre Enrutamiento y Filtrado:**
-    * En el router Frontend (FW1) existe una ruta estática explícita hacia la LAN interna (`192.168.100.0/24 via 192.168.101.2`). Si dicha ruta existe en la tabla de enrutamiento, ¿por qué un paquete ICMP procedente de Internet dirigido a `192.168.100.100` no llega a su destino? ¿Qué componente del router se procesa antes y detiene el paquete?
+    * En el router `MkTkFrontend` existe una ruta estática explícita hacia la LAN interna (`192.168.100.0/24 via 192.168.101.2`). Si dicha ruta existe en la tabla de enrutamiento, ¿por qué un paquete ICMP procedente de Internet dirigido a `192.168.100.100` no llega a su destino? ¿Qué componente del router se procesa antes y detiene el paquete?
 3. **Control Granular por Identidad y Dirección IP:**
-    * En la cadena `forward` de FW2 hemos establecido que sólo `PCAdmin` (`192.168.100.100`) pueda conectar por SSH a los servidores de la DMZ, mientras que `PCEscritorio` (`192.168.100.150`) lo tiene denegado. ¿Qué técnicas de mitigación adicionales implementarías en un entorno real para evitar que un usuario malicioso en `PCEscritorio` se cambie manualmente su dirección IP a `192.168.100.100` para burlar el cortafuegos (*IP Spoofing*)?
+    * En la cadena `forward` de `MkTkBAckend` hemos establecido que sólo `PCAdmin` (`192.168.100.100`) pueda conectar por SSH a los servidores de la DMZ, mientras que `PCEscritorio` (`192.168.100.150`) lo tiene denegado. ¿Qué técnicas de mitigación adicionales implementarías en un entorno real para evitar que un usuario malicioso en `PCEscritorio` se cambie manualmente su dirección IP a `192.168.100.100` para burlar el cortafuegos (*IP Spoofing*)?
 4. **Resiliencia ante Vulnerabilidades del Proveedor:**
     * Explica por qué la utilización de sistemas operativos distintos para el cortafuegos exterior e interior (por ejemplo, OPNsense/pfSense en el Frontend y RouterOS en el Backend) constituye un estándar de oro en arquitecturas perimetrales de alta seguridad.
 
@@ -498,14 +497,14 @@ Presenta los siguientes elementos para la evaluación de la práctica:
 
 1. **Archivos de Respaldo de Configuración (desde WebFig):**
     * En **Files → Backup** de cada router, crea una copia de seguridad marcando **Don't Encrypt** y descárgala pulsando **Download**:
-        * Cortafuegos Frontend (FW1): `fw_frontend.backup`.
-        * Cortafuegos Backend (FW2): `fw_backend.backup`.
+        * `MkTkFrontend`: `fw_frontend.backup`.
+        * `MkTkBAckend`: `fw_backend.backup`.
 2. **Memoria Técnica en PDF:**
     * **Portada:** Título de la práctica, datos del alumno y fecha.
     * **Captura del Escenario en GNS3:** Topología en ejecución con todas las máquinas encendidas e interfaces etiquetadas.
     * **Evidencias de Configuración:**
-        * Capturas de la ventana **IP → Firewall → Filter Rules** y **NAT** de FW1 (Frontend).
-        * Capturas de la ventana **IP → Firewall → Filter Rules** y **NAT** de FW2 (Backend).
+        * Capturas de la ventana **IP → Firewall → Filter Rules** y **NAT** de `MkTkFrontend`.
+        * Capturas de la ventana **IP → Firewall → Filter Rules** y **NAT** de `MkTkBAckend`.
         * Captura del cambio de puerto de WebFig a `8080`.
     * **Resultados de las Pruebas:** Tablas de comprobación del apartado 5 debidamente cumplimentadas con las observaciones empíricas.
     * **Cuestiones Técnicas:** Respuestas detalladas y argumentadas a las cuatro cuestiones del apartado 6.
