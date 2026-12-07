@@ -9,7 +9,7 @@
         3. **Servidores en DMZ:** Nodos Debian para Servidor Web HTTP (`192.168.101.11`) y Servidor FTP (`192.168.101.12`).
         4. **Puestos de usuario y administración en LAN:** Appliance Webterm/Firefox (`PCAdmin` - `192.168.100.100`) y nodo cliente (`PCEscritorio` - `192.168.100.150`).
         5. **Cliente externo en WAN:** Estación o máquina host (`PCINET` - `192.168.122.X`).
-    * **Archivo de escenario descargable:** Puedes apoyarte en el proyecto preconfigurado [mktk2routers.gns3project](recursos/mktk2routers.gns3project).
+
 
 ---
 
@@ -119,7 +119,7 @@ El laboratorio modela el entorno corporativo con la siguiente topología en GNS3
 ### Fase 1: Despliegue del Escenario y Enrutamiento Base
 
 1. **Apertura del Escenario en GNS3:**
-    * Inicia GNS3 y abre el proyecto base descargado: [mktk2routers.gns3project](recursos/mktk2routers.gns3project).
+    * Inicia GNS3 y abre el proyecto base descargado: [P7_4DMZ2routers](https://gvaedu-my.sharepoint.com/:u:/r/personal/j_munozjimeno_edu_gva_es/Documents/Documentos/Docencia/CompartidoAlumnado/P7_4DMZ2routers.gns3project?d=w34675c152f794a0e8b3171380f567556&csf=1&web=1&e=fqRe4G).
     * También puedes crear el escenario manualmente arrastrando dos MikroTik CHR, tres switches (WAN, DMZ, LAN), dos servidores Debian y dos clientes gráficos (Webterm o Firefox).
 
 !!! tip "Vídeo de Referencia: Preparación del Escenario"
