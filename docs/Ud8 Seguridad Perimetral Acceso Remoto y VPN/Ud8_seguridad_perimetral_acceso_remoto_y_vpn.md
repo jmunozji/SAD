@@ -34,18 +34,15 @@ flowchart LR
 
     R1 <==> Tunnel
     Tunnel <==> R2
-
-    style SedeA fill:#e8f5e9,stroke:#388e3c,stroke-width:1px
-    style SedeB fill:#e8f5e9,stroke:#388e3c,stroke-width:1px
-    style WAN fill:#ffebee,stroke:#e53935,stroke-width:1px
-    style Tunnel fill:#e1f5fe,stroke:#0288d1,stroke-width:2px
 ```
 
 !!! tip "Recursos de Introducción a las VPN"
     Para asentar los conceptos esenciales y comprender cómo las VPN salvaguardan la privacidad frente a interceptaciones en redes públicas, consulta los siguientes materiales de apoyo:
-    
-    * [Vídeo: Qué es una VPN y cómo funciona a favor de la privacidad de tu información](https://www.youtube.com/watch?v=IzxC6UPilqQ){:target="_blank"}
-    * [Artículo: ¿Qué es una conexión VPN, para qué sirve y qué ventajas tiene? (Xataka)](https://www.xataka.com/seguridad/que-es-una-conexion-vpn-para-que-sirve-y-que-ventajas-tiene){:target="_blank"}
+
+    ![type:video](https://www.youtube.com/embed/IzxC6UPilqQ)
+
+    * [Vídeo: Qué es una VPN y cómo funciona a favor de la privacidad de tu información](https://www.youtube.com/watch?v=IzxC6UPilqQ){target="_blank"}
+    * [Artículo: ¿Qué es una conexión VPN, para qué sirve y qué ventajas tiene? (Xataka)](https://www.xataka.com/seguridad/que-es-una-conexion-vpn-para-que-sirve-y-que-ventajas-tiene){target="_blank"}
 
 ---
 
@@ -72,25 +69,62 @@ Para que un canal virtual sobre una red pública pueda considerarse seguro, la t
 
 El mecanismo estructural básico de cualquier VPN es la **tunelización (*tunneling*)**. Consiste en encapsular un paquete de red original (completo, con sus datos y su cabecera con direcciones IP privadas) dentro de un **nuevo paquete de transporte** provisto de una cabecera IP pública enrutable por Internet:
 
-```text
-Paquete Original (Red Privada):
-┌───────────────────────────┬────────────────────────────────────────┐
-│ IP Origen: 192.168.1.10   │ DATOS (Payload original, TCP/UDP...)   │
-│ IP Destino: 192.168.2.20  │                                        │
-└───────────────────────────┴────────────────────────────────────────┘
-                              │
-                    Cifrado y Encapsulación
-                              │
-                              ▼
-Paquete Tunelizado que viaja por Internet:
-┌───────────────────────────┬───────────────────────────────┬────────┐
-│ Nueva Cabecera IP Pública │ Cabecera de Seguridad (ESP)   │ Carga  │
-│ IP Org: 80.25.14.2 (WAN1) │ Cifrada:                      │ Cifrada│
-│ IP Dst: 212.80.3.5 (WAN2) │ [Paquete original encapsulado]│ + HMAC │
-└───────────────────────────┴───────────────────────────────┴────────┘
+```mermaid
+flowchart TD
+    subgraph Original ["Paquete Original (Red Privada)"]
+        direction LR
+        CabOrig["Cabecera IP Privada<br><small>Origen: 192.168.1.10 → Destino: 192.168.2.20</small>"]
+        PayloadOrig["DATOS<br><small>(Payload original: TCP/UDP...)</small>"]
+    end
+
+    Original -->|"Cifrado y Encapsulación"| Tunelizado
+
+    subgraph Tunelizado ["Paquete Tunelizado que viaja por Internet"]
+        direction LR
+        CabPub["Nueva Cabecera IP Pública<br><small>Origen: 80.25.14.2 (WAN1) → Destino: 212.80.3.5 (WAN2)</small>"]
+        CabESP["Cabecera de Seguridad (ESP)<br><small>Cabecera IPsec</small>"]
+        CargaCif["Carga Cifrada<br><small>[Paquete original encapsulado]</small>"]
+        Trailer["ESP Trailer + HMAC<br><small>(Integridad y Autenticación)</small>"]
+    end
 ```
 
 Al llegar al destino (el router o pasarela VPN del otro extremo), el paquete es desencapsulado, descifrado y verificado, entregándose en la subred privada de destino con total transparencia para las aplicaciones de usuario.
+
+!!! example "Ejemplo concreto: Cifrado y encapsulación de un paquete paso a paso"
+    Supongamos que un empleado en la Sede Central (`192.168.1.10`) consulta un documento en el servidor de la intranet situado en la Sucursal Remota (`192.168.2.20`) mediante HTTP (puerto TCP `80`):
+
+    1. **Paquete original generado en la LAN (en texto claro):**
+
+        ```text
+        [Cabecera IP Privada] Origen: 192.168.1.10 | Destino: 192.168.2.20 | Proto: TCP (6)
+        [Cabecera TCP]        Puerto Origen: 51422 | Puerto Destino: 80
+        [Carga útil / Datos]  "GET /rrhh/nominas_2026.pdf HTTP/1.1"
+        ```
+
+        Si este paquete saliera tal cual hacia Internet, sus direcciones privadas no serían enrutables y cualquier atacante intermedio podría interceptar y leer la petición en texto claro.
+
+    2. **Cifrado y encapsulación en el Router VPN de la Sede A (`80.25.14.2`):**
+
+        * El router detecta que el destino (`192.168.2.20`) corresponde a la subred remota protegida por el túnel VPN.
+        * Toma el **paquete IP completo** (cabecera IP privada + cabecera TCP + `"GET /rrhh/nominas_2026.pdf HTTP/1.1"`), añade la cola de alineación (*ESP Trailer*) y lo **cifra íntegramente** con AES-256 usando la clave de sesión acordada (`K`), generando un bloque de datos ilegible (`a7f3c918e402b6d1...`).
+        * Antepone la **cabecera ESP** (con el identificador de sesión `SPI: 0x4a8f12c0` y el número de secuencia `Seq: 42`), añade al final el código de autenticación **HMAC-SHA256** (`9d41e0b7...`) y envuelve todo con una **nueva cabecera IP pública**.
+
+    3. **Paquete tunelizado que viaja por Internet (lo que ve un *sniffer*):**
+
+        ```text
+        [Nueva Cabecera IP Pública] Origen: 80.25.14.2 | Destino: 212.80.3.5 | Proto: ESP (50)
+        [Cabecera ESP]              SPI: 0x4a8f12c0 | Secuencia: 42
+        [Carga Cifrada (AES-256)]   a7f3c918e402b6d190fe3288c4b1a07e... (paquete original completo)
+        [Cola Auth (HMAC-SHA256)]   9d41e0b7c31245fa...
+        ```
+
+        Cualquier nodo o atacante en Internet solo ve datagramas ESP entre las direcciones públicas `80.25.14.2` y `212.80.3.5`. Desconoce tanto las IPs privadas originales como el puerto de servicio (`80`) o el contenido de la petición HTTP.
+
+    4. **Desencapsulado y entrega en el Router VPN de la Sede B (`212.80.3.5`):**
+
+        * Verifica el código `HMAC-SHA256` (si se hubiera modificado un solo bit en tránsito, descartaría el paquete) y comprueba que `Seq: 42` no está repetido.
+        * Descifra el bloque `a7f3c918e402b6d1...` con la clave `K`, elimina la cabecera IP pública y las cabeceras/colas ESP, y recupera el paquete original intacto (`192.168.1.10 → 192.168.2.20`, `"GET /rrhh/nominas_2026.pdf HTTP/1.1"`).
+        * Finalmente lo encamina por la red local de la Sucursal Remota hasta el servidor `192.168.2.20`.
 
 ---
 
@@ -129,18 +163,11 @@ Está diseñada para permitir que usuarios individuales (teletrabajadores, comer
 
 Al desplegar una VPN de acceso remoto, los administradores de sistemas deben decidir cómo se gobernará el tráfico del usuario hacia Internet mediante una de las siguientes dos políticas:
 
-```text
-┌───────────────────────────────────────┐   ┌───────────────────────────────────────┐
-│     TÚNEL COMPLETO (Full Tunnel)      │   │     TÚNEL DIVIDIDO (Split Tunnel)     │
-├───────────────────────────────────────┤   ├───────────────────────────────────────┤
-│ • TODO el tráfico del cliente sale a  │   │ • SÓLO el tráfico a IPs corporativas  │
-│   través del túnel hacia la empresa.  │   │   va por el túnel cifrado.            │
-│ • La navegación a Internet se filtra  │   │ • La navegación a Internet sale por la│
-│   en el cortafuegos corporativo.      │   │   conexión local directa del usuario. │
-│ • Máxima seguridad; mayor consumo de  │   │ • Menor consumo de ancho de banda;    │
-│   ancho de banda en la sede central.  │   │   riesgo de fuga si el cliente cae.   │
-└───────────────────────────────────────┘   └───────────────────────────────────────┘
-```
+| Característica | Túnel Completo (*Full Tunnel*) | Túnel Dividido (*Split Tunneling*) |
+| :--- | :--- | :--- |
+| **Enrutamiento del tráfico** | **Todo** el tráfico del cliente sale a través del túnel hacia la empresa. | **Solo** el tráfico dirigido a IPs corporativas viaja por el túnel cifrado. |
+| **Navegación a Internet** | Se filtra y supervisa en el cortafuegos corporativo de la sede central. | Sale por la conexión local directa del usuario (router doméstico o datos). |
+| **Seguridad y rendimiento** | Máxima seguridad y control; mayor consumo de ancho de banda en la sede central. | Menor consumo de ancho de banda; riesgo de fuga si el equipo se ve comprometido o el túnel cae. |
 
 * **Full Tunnel (Túnel Completo):** Toda la comunicación del equipo remoto (incluyendo YouTube, búsquedas en Google y correo personal) viaja cifrada hasta el cortafuegos de la empresa y sale a Internet desde allí. Garantiza la máxima seguridad y cumplimiento normativo, pero satura la conexión de la empresa si los usuarios consumen mucho tráfico multimedia.
 * **Split Tunneling (Túnel Dividido):** Únicamente los paquetes dirigidos a la subred corporativa (ej. `192.168.1.0/24`) entran por el túnel; el resto del tráfico a Internet sale directamente por el router doméstico del usuario. Es más eficiente, pero introduce riesgos si el equipo del usuario es infectado por malware mientras navega en Internet de forma paralela.
@@ -158,16 +185,25 @@ Al desplegar una VPN de acceso remoto, los administradores de sistemas deben dec
 
 **IPsec** es el conjunto de protocolos de seguridad más robusto y maduro de la industria para proteger comunicaciones en la **Capa 3 (Capa de Red)** del modelo OSI. Definido por el IETF en múltiples RFCs (destacando el RFC 4301), IPsec opera de forma transparente para los protocolos de capas superiores (TCP, UDP, ICMP) y para las aplicaciones de usuario.
 
-```text
-             ARQUITECTURA DE PROTOCOLOS IPsec
-  ┌─────────────────────────────────────────────────────┐
-  │         IKE (Internet Key Exchange - UDP 500)       │ ◄── Gestión y Negociación de Claves
-  ├──────────────────────────┬──────────────────────────┤
-  │    AH (Protocolo 51)     │    ESP (Protocolo 50)    │ ◄── Protocolos de Transporte Seguro
-  │  Autenticación/Integridad│   Cifrado + Autenticación│
-  ├──────────────────────────┴──────────────────────────┤
-  │             Capa IP (Protocolo IPv4 / IPv6)         │
-  └─────────────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+    subgraph Arch ["Arquitectura de Protocolos IPsec"]
+        direction TB
+        IKE["IKE (Internet Key Exchange - UDP 500)<br><small>Gestión y Negociación de Claves</small>"]
+
+        subgraph Trans ["Protocolos de Transporte Seguro"]
+            direction LR
+            AH["AH (Protocolo IP 51)<br><small>Autenticación / Integridad</small>"]
+            ESP["ESP (Protocolo IP 50)<br><small>Cifrado + Autenticación</small>"]
+        end
+
+        IP["Capa IP (Protocolo IPv4 / IPv6)"]
+
+        IKE -->|"Negocia SAs"| AH
+        IKE -->|"Negocia SAs"| ESP
+        AH --> IP
+        ESP --> IP
+    end
 ```
 
 ### A. Protocolos Base: AH vs ESP
@@ -177,11 +213,13 @@ IPsec implementa dos mecanismos principales para encapsular el tráfico de datos
 ![Estructura de Encabezados en IPsec](img/Encabezados_IPSec.png)
 
 #### 1. Authentication Header (AH - Protocolo IP 51)
+
 * **Servicios que presta:** Proporciona integridad estricta, autenticación del emisor y protección antirrepetición.
 * **Limitación crítica:** **¡NO PROPORCIONA CONFIDENCIALIDAD!** Los datos viajan en texto claro legible por cualquier sniffer.
 * **Incompatibilidad con NAT:** Como AH calcula su hash de integridad incluyendo los campos de la cabecera IP externa (como las IPs de origen y destino), si el paquete atraviesa un router que realiza NAT/PAT (reescribiendo la IP), el hash calculado en el receptor no coincidirá y el paquete será descartado. Por esta razón, AH se encuentra en desuso práctico en Internet.
 
 #### 2. Encapsulating Security Payload (ESP - Protocolo IP 50)
+
 * **Servicios que presta:** Proporciona **confidencialidad total (cifrado)**, además de integridad, autenticación de origen y protección antirrepetición.
 * **Funcionamiento:** Cifra el paquete y le añade una cabecera ESP al inicio y una cola ESP (*ESP Trailer / Auth*) al final con el código HMAC de autenticación.
 * **Estándar actual:** ESP es el protocolo que se utiliza prácticamente en el 100% de las VPNs IPsec del mundo real.
@@ -217,24 +255,25 @@ sequenceDiagram
     actor R2 as Router 2 (Sucursal)
 
     Note over R1,R2: FASE 1: IKE SA (Canal de Control Seguro ISAKMP - UDP 500)
-    R1->>R2: 1. Negociación IKE (Cifrado AES, Hash SHA256, DH Grupo 14)
-    R2-->>R1: 2. Propuesta aceptada
-    R1->>R2: 3. Intercambio Diffie-Hellman + Nonces aleatorios
-    R2-->>R1: 4. Intercambio DH completado (Clave compartida derivada)
-    R1->>R2: 5. Autenticación mutua cifrada (PSK / Clave Precompartida)
-    R2-->>R1: 6. Confirmación de autenticación (Túnel Fase 1 ACTIVO)
+    R1->>R2: Negociación IKE (Cifrado AES, Hash SHA256, DH Grupo 14)
+    R2-->>R1: Propuesta aceptada
+    R1->>R2: Intercambio Diffie-Hellman + Nonces aleatorios
+    R2-->>R1: Intercambio DH completado (Clave compartida derivada)
+    R1->>R2: Autenticación mutua cifrada (PSK / Clave Precompartida)
+    R2-->>R1: Confirmación de autenticación (Túnel Fase 1 ACTIVO)
 
     Note over R1,R2: FASE 2: IPsec SA / Quick Mode (Túnel de Datos ESP)
-    R1->>R2: 7. Negociación IPsec SA (Protocolo ESP, Selectores: 192.168.1.0/24 <-> 192.168.2.0/24)
-    R2-->>R1: 8. Aceptación y derivación de SPIs unidireccionales
-    R1->>R2: 9. Confirmación de SA (Túnel Fase 2 ACTIVO)
+    R1->>R2: Negociación IPsec SA (Protocolo ESP, Selectores: 192.168.1.0/24 ↔ 192.168.2.0/24)
+    R2-->>R1: Aceptación y derivación de SPIs unidireccionales
+    R1->>R2: Confirmación de SA (Túnel Fase 2 ACTIVO)
 
     Note over R1,R2: FLUJO DE TRÁFICO VPN CIFRADO (Protocolo IP 50 ESP)
-    R1-)R2: Paquete ESP Cifrado [Cabecera IP Pública | Cabecera ESP | Subred 192.168.1.0 -> 192.168.2.0]
+    R1-)R2: Paquete ESP Cifrado [Cabecera IP Pública | Cabecera ESP | Subred 192.168.1.0 → 192.168.2.0]
     R2-)R1: Paquete ESP Cifrado
 ```
 
 #### Fase 1 (IKE SA / ISAKMP)
+
 1. Los routers acuerdan los parámetros para proteger su propia comunicación de gestión:
     * **Algoritmo de cifrado simétrico:** ej. AES-CBC-128 o AES-GCM-256.
     * **Función hash de integridad:** ej. SHA-256 o SHA-512.
@@ -245,6 +284,7 @@ sequenceDiagram
 3. Al finalizar, queda establecida la **IKE SA** (Asociación de Seguridad de Fase 1).
 
 #### Fase 2 (IPsec SA / Quick Mode)
+
 1. Utilizando el canal seguro de la Fase 1, los routers negocian los parámetros que protegerán el tráfico de los usuarios finales:
     * **Protocolo de encapsulación:** ESP.
     * **Algoritmos de cifrado y hash para ESP:** ej. AES-256 y SHA-256.
@@ -252,7 +292,9 @@ sequenceDiagram
 2. Se generan dos **IPsec SAs unidireccionales** (una para enviar y otra para recibir) identificadas por un número denominado **SPI (*Security Parameter Index*)**.
 
 #### NAT Traversal (NAT-T)
+
 Dado que muchos routers de acceso a Internet efectúan traducción de direcciones NAT (modificando cabeceras y puertos), el protocolo ESP (que no tiene puertos TCP o UDP al ser un protocolo de capa 3) suele quedar bloqueado en routers residenciales. Para solucionar esto se diseñó **NAT-T (RFC 3948)**:
+
 * Detecta automáticamente si existe un dispositivo NAT entre ambos routers durante la Fase 1.
 * Si detecta NAT, encapsula todos los paquetes ESP dentro de datagramas estándar **UDP por el puerto 4500**, permitiendo que el túnel IPsec atraviese cualquier router NAT sin interrupciones.
 
@@ -318,17 +360,11 @@ Lanzado en 2020 e integrado directamente en el núcleo (*kernel*) de Linux a par
 
 En las arquitecturas de red modernas basadas en la nube y el teletrabajo global, el modelo clásico de VPN corporativa (*conectar un dispositivo a la red y otorgarle acceso implícito a toda la subred*) está siendo sustituido o complementado por nuevos enfoques:
 
-```text
-┌───────────────────────────────────────┐   ┌───────────────────────────────────────┐
-│       VPN CORPORATIVA CLÁSICA         │   │   ZERO TRUST NETWORK ACCESS (ZTNA)    │
-├───────────────────────────────────────┤   ├───────────────────────────────────────┤
-│ • Conexión Perimetral: "Castillo y    │   │ • Filosofía: "Nunca confíes, verifica │
-│   Foso" (Castle-and-Moat).            │   │   siempre" (Never trust, always verify│
-│ • Acceso implícito a toda la LAN.     │   │ • Acceso mínimo a aplicaciones exactas│
-│ • Si el portátil se infecta, infecta  │   │ • Validación continua de identidad,   │
-│   toda la subred de la empresa.       │   │   salud del equipo y contexto.        │
-└───────────────────────────────────────┘   └───────────────────────────────────────┘
-```
+| Aspecto | VPN Corporativa Clásica | Zero Trust Network Access (ZTNA) |
+| :--- | :--- | :--- |
+| **Modelo de confianza** | Conexión perimetral: *"Castillo y Foso"* (*Castle-and-Moat*). | Filosofía: *"Nunca confíes, verifica siempre"* (*Never trust, always verify*). |
+| **Alcance del acceso** | Acceso implícito a toda la subred o LAN corporativa. | Acceso mínimo y granular únicamente a las aplicaciones autorizadas. |
+| **Evaluación de riesgo** | Si el equipo remoto se infecta, el malware puede propagarse por la red de la empresa. | Validación continua de identidad, estado de salud del equipo y contexto en cada petición. |
 
 * **VPNs Mesh P2P (Tailscale, ZeroTier):** Construyen redes virtuales malladas superpuestas (*Overlay Networks*) basadas en WireGuard, donde cada dispositivo se conecta directamente con los demás mediante túneles punto a punto autenticados centralmente, sin necesidad de concentrar todo el tráfico en un router central ni abrir puertos en cortafuegos (técnicas de *NAT Traversal / STUN / DERP*).
 * **ZTNA (Acceso a la Red de Confianza Cero):** Elimina el acceso a nivel de red (IP/subred). El usuario no entra en la red local de la empresa, sino que un agente o proxy autentica cada petición de forma individual, permitiendo únicamente el acceso a una aplicación específica autorizada (por ejemplo, al ERP o al repositorio Git) y bloqueando todo lo demás.
@@ -340,16 +376,19 @@ En las arquitecturas de red modernas basadas en la nube y el teletrabajo global,
 Al diseñar e implementar una solución de VPN en un entorno corporativo, los administradores deben tener en cuenta factores críticos que impactan en la estabilidad de la red:
 
 ### 1. MTU, MSS y Fragmentación de Paquetes
+
 * En redes Ethernet la Unidad Máxima de Transferencia (**MTU**) estándar es de **1500 bytes**.
 * Cuando un paquete IP de 1500 bytes se encapsula en una VPN, la adición de cabeceras de seguridad (cabecera IP externa de 20 bytes, cabecera ESP de 8 bytes, vector de inicialización de 16 bytes, relleno y código HMAC de 16-32 bytes) eleva el tamaño total del paquete por encima de 1500 bytes.
 * Si el paquete excede la MTU del proveedor de Internet, el router intermedio deberá fragmentarlo (lo que degrada el rendimiento de la CPU) o lo descartará si tiene activo el bit *Don't Fragment (DF)*.
 * **Solución técnica:** Ajustar el **MSS (*Maximum Segment Size*)** en las reglas de cortafuegos del router (*TCP MSS Clamping*) a valores típicos como **1360 - 1400 bytes** para forzar a los clientes a generar paquetes más pequeños que no requieran fragmentación tras añadir las cabeceras VPN.
 
 ### 2. Sobrecarga de CPU y Aceleración por Hardware (AES-NI)
+
 * El cifrado y descifrado constante de cientos de megabits por segundo puede saturar el procesador de un router o cortafuegos.
 * Es fundamental comprobar que el procesador del cortafuegos disponga de soporte para **aceleración criptográfica por hardware (instrucciones AES-NI)**. En RouterOS o Linux, activar la aceleración por hardware permite procesar tráfico IPsec a velocidad de cable (*wirespeed*) sin penalizar el rendimiento del sistema.
 
 ### 3. Exclusión de NAT para el Tráfico VPN (*NAT Bypass*)
+
 * En routers que realizan enmascaramiento hacia Internet (*Masquerade / Source NAT*), el router intenta traducir todas las IPs privadas salientes por la IP pública de la WAN.
 * Si no se define una regla explícita de **exclusión o bypass de NAT** para el tráfico inter-sedes (tráfico entre `192.168.1.0/24` y `192.168.2.0/24`), el router enmascarará el paquete antes de que la política IPsec lo capture, provocando que el túnel falle. En RouterOS esto se solventa añadiendo una regla `accept` en la cadena `srcnat` con alta prioridad.
 

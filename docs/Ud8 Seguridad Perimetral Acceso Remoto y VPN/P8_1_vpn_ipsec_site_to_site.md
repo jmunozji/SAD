@@ -108,8 +108,10 @@ El laboratorio modela el entorno de trabajo según el siguiente esquema de red e
 
 !!! tip "Vídeo de Apoyo: Configuración de VPN con IPsec en MikroTik"
     Puedes seguir la explicación en vídeo del profesor Román Carceller en el siguiente enlace:
-    
-    * [Vídeo: MikroTik - VPN con IPsec (Román Carceller)](https://youtu.be/71E1JbzN63I){:target="_blank"}
+
+    ![type:video](https://www.youtube.com/embed/71E1JbzN63I)
+
+    * [Vídeo: MikroTik - VPN con IPsec (Román Carceller)](https://youtu.be/71E1JbzN63I){target="_blank"}
 
 !!! important "Diferencias de interfaz en versiones modernas de RouterOS (WebFig)"
     En versiones antiguas de RouterOS los parámetros de Peer e Identity estaban unificados. A partir del **minuto 3:14 del vídeo**, debes seguir los pasos en el orden exacto que se detalla a continuación para configurar correctamente las pestañas **Peers**, **Identities** y **Policies**.
