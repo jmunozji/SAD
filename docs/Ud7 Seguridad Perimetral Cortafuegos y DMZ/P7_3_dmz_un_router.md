@@ -119,7 +119,7 @@ Si prefieres seguir la práctica en vídeo aquí tienes una descriipción comple
 
 ### Fase 1: Despliegue de la Topología y Conectividad Base mediante WebFig
 
-* **Archivo de escenario descargable:** Puedes acelerar el montaje descargando el proyecto preconfigurado con clientes y servidores en [Escenario DMZ con 1 router](https://gvaedu-my.sharepoint.com/:u:/r/personal/j_munozjimeno_edu_gva_es/Documents/Documentos/Docencia/CompartidoAlumnado/P7_3DMZ1router.gns3project?d=w1e0a47172a0d44dc94e7a775f097aef2&csf=1&web=1&e=MwFaH1){target="_blank"}.
+* **Archivo de escenario descargable:** Puedes acelerar el montaje descargando el proyecto preconfigurado con clientes y servidores en [Escenario DMZ con 1 router](https://gvaedu-my.sharepoint.com/:u:/r/personal/j_munozjimeno_edu_gva_es/_layouts/15/onedrive.aspx?id=%2Fpersonal%2Fj%5Fmunozjimeno%5Fedu%5Fgva%5Fes%2FDocuments%2FDocumentos%2FDocencia%2FCompartidoAlumnado%2FP7%5F3DMZ1router%2Egns3project&parent=%2Fpersonal%2Fj%5Fmunozjimeno%5Fedu%5Fgva%5Fes%2FDocuments%2FDocumentos%2FDocencia%2FCompartidoAlumnado&share=cQpUrsvsDZ%5F8T4GFL4OL7Ak3EgUD42G6r21%5FCH9KXbaDp1zesQ){target="_blank"}.
 
 Si  no puedes descargarlo o prefieres desarrollar el escenario puedes seguir estos pasos
 
