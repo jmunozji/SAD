@@ -49,6 +49,8 @@ El Instituto Nacional de Ciberseguridad (INCIBE) establece una matriz de directi
 
 ![Matriz de decisiones de tráfico](img/005.jpg)
 
+Una versión un poco más detallada y específica podría ser la siguiente:
+
 | Origen | Destino | Acción | Justificación Técnica y Operativa |
 | :--- | :--- | :--- | :--- |
 | **Internet (WAN)** | **DMZ** | **Permitido (Condicional)** | Acceso público exclusivo a servicios publicados (Web, FTP, correo). |
@@ -71,7 +73,7 @@ Configura los dispositivos del laboratorio según los siguientes parámetros:
 | **MikroTik RouterOS** | `ether3` | `192.168.101.1/24` | -- | Puerta de enlace predeterminada de la DMZ. |
 | **PC-RedInterna** | `eth0` | `192.168.100.2/24` | `192.168.100.1` | Puesto ofimático de la red interna corporativa. |
 | **ServerDMZ** | `eth0` | `192.168.101.2/24` | `192.168.101.1` | Servidor público en DMZ. |
-
+| **PC1** | `eth0` | DHCP Client (`192.168.122.X`) | `192.168.122.X` (IP WAN del Router MikroTik) | Equipo externo. |
 ---
 
 ## 4. Desarrollo Paso a Paso de la Práctica
@@ -143,8 +145,8 @@ Tras aplicar las 6 reglas, efectúa pruebas de comunicación:
 2. **Prueba LAN → DMZ:** Haz ping desde `PC-RedInterna` hacia `ServerDMZ` (`192.168.101.2`).
 3. **Prueba DMZ → LAN:** Haz ping desde `ServerDMZ` hacia `PC-RedInterna` (`192.168.100.2`).
 3. **Prueba DMZ → WAN:** Haz ping desde `ServerDMZ` a Internet (puerta de enlace WAN `192.168.122.1`).
-3. **Prueba WAN → LAN:** Haz ping desde el host hacia `PC-RedInterna` (`192.168.100.2`).
-2. **Prueba WAN → DMZ:** Haz ping desde el host hacia hacia `ServerDMZ` (`192.168.101.2`).
+3. **Prueba WAN → LAN:** Haz ping desde `PC1` hacia `PC-RedInterna` (`192.168.100.2`).
+2. **Prueba WAN → DMZ:** Haz ping desde `PC1` hacia hacia `ServerDMZ` (`192.168.101.2`).
 
 !!! question "Análisis Crítico: ¿Hay algún funcionamiento que no sea el esperado?"
     Observa atentamente qué sucede al hacer ping o consultar servicios desde la LAN hacia la DMZ o hacia Internet:
@@ -187,15 +189,3 @@ Responde de forma justificada en tu informe a las siguientes cuestiones:
 
 ---
 
-## 6. Entregables
-
-Presenta un documento en formato **PDF** con la siguiente información:
-
-1. **Datos identificativos:** Nombre completo del alumno, fecha y módulo formativo.
-2. **Evidencias de Configuración:**
-    * Captura de pantalla de la topología en funcionamiento en GNS3.
-    * Captura de **IP → Firewall → Filter Rules** en WebFig con las 6 reglas iniciales de la matriz INCIBE.
-    * Captura de la regla `established,related` incorporada en la cabecera de la cadena.
-3. **Resultados de las Pruebas:**
-    * Evidencias de los pings realizados en la Fase 4 antes y después de aplicar la regla de estado de conexión.
-4. **Respuestas a las Cuestiones Técnicas:** Justificación razonada de los apartados de la Fase 5 y de las cuestiones de la Sección 5.
