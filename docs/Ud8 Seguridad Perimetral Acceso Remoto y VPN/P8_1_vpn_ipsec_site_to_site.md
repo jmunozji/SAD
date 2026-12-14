@@ -10,7 +10,6 @@
         4. **Nube / Switch WAN (Internet):** Conecta las interfaces públicas de ambos routers en la subred WAN compartida.
     * **Archivos descargables del laboratorio:**
         * Proyecto guiado inicial: [VPNconIPsec_escenario.gns3project](recursos/VPNconIPsec_escenario.gns3project)
-        * Proyecto del reto de evaluación: [VPNconIPsec_tarea.gns3project](recursos/VPNconIPsec_tarea.gns3project)
 
 ---
 
@@ -24,7 +23,6 @@
 * Identificar y solucionar la interferencia entre la traducción de direcciones (**Source NAT / Masquerade**) y el cifrado IPsec mediante directivas de **exclusión o bypass de NAT (*NAT Bypass / Accept*)**.
 * Auditar el túnel analizando las asociaciones de seguridad activas (*Installed SAs*) y verificando el incremento de los contadores de paquetes y bytes cifrados.
 * Capturar y examinar el tráfico en tránsito sobre el enlace WAN con **Wireshark**, comprobando la total ilegibilidad de las comunicaciones internas y la presencia de datagramas **ESP (Protocolo IP 50)**.
-* Exportar las copias de seguridad de la configuración (`.backup`) para su entrega y validación docente.
 
 ---
 
@@ -38,8 +36,8 @@ En este laboratorio simularemos la interconexión segura de dos sedes corporativ
 
 Cuando un equipo de la Sede 1 (`PC1`) envía un paquete de datos hacia un servidor de la Sede 2 (`PC2`):
 
-1. `PC1` envía un paquete IP estándar con origen `192.168.1.10` y destino `192.168.2.10` a su puerta de enlace (`MikroTik 1`).
-2. `MikroTik 1` evalúa sus políticas IPsec (*Policies*). Al comprobar que el tráfico coincide con el selector (`192.168.1.0/24 → 192.168.2.0/24`), **no envía el paquete directamente a Internet** ni le aplica enmascaramiento NAT ordinario.
+1. `PC1` envía un paquete IP estándar con origen `192.168.101.100` y destino `192.168.102.100` a su puerta de enlace (`MikroTik 1`).
+2. `MikroTik 1` evalúa sus políticas IPsec (*Policies*). Al comprobar que el tráfico coincide con el selector (`192.168.101.0/24 → 192.168.102.0/24`), **no envía el paquete directamente a Internet** ni le aplica enmascaramiento NAT ordinario.
 3. El router cifra el paquete completo mediante el protocolo **ESP (AES-128 / SHA-256)**, le añade la cabecera de seguridad y le antepone una **nueva cabecera IP pública** con origen en su propia IP WAN y destino en la IP WAN de `MikroTik 2`.
 4. El paquete viaja por Internet como un datagrama seguro. Cualquier nodo intermedio solo puede ver las direcciones públicas de los routers y el protocolo ESP (50); el contenido interno es completamente invisible e inmune a manipulaciones.
 5. Al recibirlo, `MikroTik 2` descifra el paquete, verifica su código de autenticación HMAC y entrega el paquete original en la red local de la Sede 2 para que llegue a `PC2`.
@@ -52,18 +50,17 @@ El laboratorio modela el entorno de trabajo según el siguiente esquema de red e
 
 ![Modelo del escenario en GNS3](img/Selecció_014.png)
 
-![Topología de la tarea de evaluación](img/Selecció_024.png)
 
 ### Tabla de Direccionamiento IP del Laboratorio
 
 | Nodo / Dispositivo | Interfaz | Dirección IP | Máscara | Puerta de Enlace (GW) | Rol en la Topología |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **MikroTik 1 (Sede 1)** | `ether1` (WAN) | DHCP / `192.168.122.10` | `/24` | virbr0 (`192.168.122.1`) | Conexión externa a Internet WAN. |
-| **MikroTik 1 (Sede 1)** | `ether2` (LAN) | `192.168.1.1` | `/24` | -- | Puerta de enlace por defecto de la Sede 1. |
-| **PC1 (VPCS Sede 1)** | `eth0` | `192.168.1.10` | `/24` | `192.168.1.1` | Estación cliente de la Sede 1. |
-| **MikroTik 2 (Sede 2)** | `ether1` (WAN) | DHCP / `192.168.122.20` | `/24` | virbr0 (`192.168.122.1`) | Conexión externa a Internet WAN. |
-| **MikroTik 2 (Sede 2)** | `ether2` (LAN) | `192.168.2.1` | `/24` | -- | Puerta de enlace por defecto de la Sede 2. |
-| **PC2 (VPCS Sede 2)** | `eth0` | `192.168.2.10` | `/24` | `192.168.2.1` | Estación cliente de la Sede 2. |
+| **MikroTik 1 (Sede 1)** | `ether1` (WAN) | `192.168.122.101` | `/24` | virbr0 (`192.168.122.1`) | Conexión externa a Internet WAN. |
+| **MikroTik 1 (Sede 1)** | `ether2` (LAN) | `192.168.101.1` | `/24` | -- | Puerta de enlace por defecto de la Sede 1. |
+| **PC1 (VPCS Sede 1)** | `eth0` | `192.168.101.100` | `/24` | `192.168.101.1` | Estación cliente de la Sede 1. |
+| **MikroTik 2 (Sede 2)** | `ether1` (WAN) | `192.168.122.102` | `/24` | virbr0 (`192.168.122.1`) | Conexión externa a Internet WAN. |
+| **MikroTik 2 (Sede 2)** | `ether2` (LAN) | `192.168.102.1` | `/24` | -- | Puerta de enlace por defecto de la Sede 2. |
+| **PC2 (VPCS Sede 2)** | `eth0` | `192.168.102.100` | `/24` | `192.168.102.1` | Estación cliente de la Sede 2. |
 
 !!! note "Credenciales por defecto del Laboratorio"
     * **Usuario de RouterOS:** `admin`
@@ -127,7 +124,7 @@ Accede a WebFig de `MikroTik 1` introduciendo en tu navegador la dirección IP d
 
 3. Configura los siguientes parámetros:
     * **Name:** `peer_sede2`
-    * **Address:** Introduce la **dirección IP pública / WAN de MikroTik 2** (por ejemplo, `192.168.122.20` o la IP que tenga asignada en `ether1`).
+    * **Address:** Introduce la **dirección IP pública / WAN de MikroTik 2** (`192.168.122.102` o la IP que tenga asignada en `ether1`).
     * **Profile:** `default`
     * **Exchange Mode:** `ike2` o `main (ikev1)`
     * Deja el resto de opciones por defecto y pulsa **OK**.
@@ -157,8 +154,8 @@ Accede a WebFig de `MikroTik 1` introduciendo en tu navegador la dirección IP d
 2. Configura los parámetros que definirán qué tráfico debe entrar al túnel:
     * **Peer:** Selecciona `peer_sede2`.
     * **Tunnel:** Marca la casilla **Tunnel** (activa el **Modo Túnel** de IPsec).
-    * **Src. Address:** Introduce la subred local de la Sede 1: `192.168.1.0/24`.
-    * **Dst. Address:** Introduce la subred remota de la Sede 2: `192.168.2.0/24`.
+    * **Src. Address:** Introduce la subred local de la Sede 1: `192.168.101.0/24`.
+    * **Dst. Address:** Introduce la subred remota de la Sede 2: `192.168.102.0/24`.
     * **Action:** `encrypt`.
     * **Proposal:** `default`.
     * Pulsa **OK**.
@@ -168,7 +165,7 @@ Accede a WebFig de `MikroTik 1` introduciendo en tu navegador la dirección IP d
 #### Paso 4: Directiva de Exclusión de NAT (*NAT Bypass*)
 
 !!! caution "¡El error más común en despliegues IPsec!"
-    Por defecto, MikroTik aplica una regla de enmascaramiento (*masquerade*) en `IP → Firewall → NAT` para todo el tráfico saliente por `ether1`. Si un paquete con origen `192.168.1.10` sale hacia `192.168.2.10`, el cortafuegos cambiará su IP de origen por la IP pública de `ether1` **antes** de que la política IPsec pueda capturarlo, provocando que el túnel falle.
+    Por defecto, MikroTik aplica una regla de enmascaramiento (*masquerade*) en `IP → Firewall → NAT` para todo el tráfico saliente por `ether1`. Si un paquete con origen `192.168.101.10` sale hacia `192.168.102.10`, el cortafuegos cambiará su IP de origen por la IP pública de `ether1` **antes** de que la política IPsec pueda capturarlo, provocando que el túnel falle.
 
 Debemos indicarle al cortafuegos que **no aplique NAT** al tráfico que viaje entre ambas sedes privadas:
 
@@ -178,8 +175,8 @@ Debemos indicarle al cortafuegos que **no aplique NAT** al tráfico que viaje en
 
 2. Define los selectores del tráfico inter-sedes:
     * **Chain:** `srcnat`
-    * **Src. Address:** `192.168.1.0/24` (Subred local Sede 1)
-    * **Dst. Address:** `192.168.2.0/24` (Subred remota Sede 2)
+    * **Src. Address:** `192.168.101.0/24` (Subred local Sede 1)
+    * **Dst. Address:** `192.168.102.0/24` (Subred remota Sede 2)
     * **Action:** `accept` *(indica que el paquete se acepta tal cual, sin alterar su cabecera ni enmascararlo)*.
     * **Comment:** *Bypass NAT para tunel IPsec hacia Sede 2*.
     * Pulsa **OK**.
@@ -200,7 +197,7 @@ Para que el túnel sea operativo, debemos replicar de forma simétrica e inverti
 1. **Peer en MikroTik 2:**
     * **IP → IPsec → Peers → Add New**
     * **Name:** `peer_sede1`
-    * **Address:** Introduce la **IP WAN de MikroTik 1** (ej. `192.168.122.10`).
+    * **Address:** Introduce la **IP WAN de MikroTik 1** (ej. `192.168.122.101`).
     * **Profile:** `default`
 2. **Identity en MikroTik 2:**
     * **IP → IPsec → Identities → Add New**
@@ -211,12 +208,12 @@ Para que el túnel sea operativo, debemos replicar de forma simétrica e inverti
     * **IP → IPsec → Policies → Add New**
     * **Peer:** `peer_sede1`
     * **Tunnel:** Marcado (`yes`).
-    * **Src. Address:** `192.168.2.0/24` (Subred local Sede 2).
-    * **Dst. Address:** `192.168.1.0/24` (Subred remota Sede 1).
+    * **Src. Address:** `192.168.102.0/24` (Subred local Sede 2).
+    * **Dst. Address:** `192.168.101.0/24` (Subred remota Sede 1).
     * **Action:** `encrypt`
 4. **Bypass de NAT en MikroTik 2:**
     * **IP → Firewall → NAT → Add New**
-    * **Chain:** `srcnat` | **Src. Address:** `192.168.2.0/24` | **Dst. Address:** `192.168.1.0/24` | **Action:** `accept`
+    * **Chain:** `srcnat` | **Src. Address:** `192.168.102.0/24` | **Dst. Address:** `192.168.101.0/24` | **Action:** `accept`
     * **Comentario:** *Bypass NAT para tunel IPsec hacia Sede 1*.
     * **Ubica la regla en la primera posición (posición 0)**, por encima del masquerade.
 

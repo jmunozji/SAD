@@ -347,6 +347,10 @@ Accede en WebFig a **IP → Firewall → Filter Rules** y añade pulsando **Add 
 
 > **Verificación Visual:** Comprueba que en WebFig tu lista de directivas coincide con la captura de referencia mostrada en la Sección 3, verificando que los comentarios coinciden y los contadores de paquetes (*Packets / Bytes*) comienzan a registrar actividad a medida que ejecutes las pruebas.
 
+??? question "¿Podríamos aplicar una regla **deny all** al final? ¿Se vería afectado algún comportamiento deseado que dejaría de funcionar?."
+    **Respuesta:** Fíjate que no hemos incluido ninguna regla que acepte el tráfico saliente desde la LAN o DMZ hacia Internet. Con una regla **deny all** los equipos en la LAN no podrían navegar y los servidores en la DMZ no podrían acceder a internet para realizar acutalizaciones de paquetes. Deberíamos introducir una regla que permita el trafico saliente hacia ether1 (WAN)    
+
+
 ---
 
 ## 6. Batería de Pruebas y Auditoría de Seguridad
@@ -393,20 +397,3 @@ Responde con precisión técnica a las siguientes cuestiones en tu memoria de pr
     * ¿Qué riesgos de seguridad y de punto único de fallo (*Single Point of Failure - SPOF*) presenta este diseño de DMZ con un único router físico frente a un modelo de doble cortafuegos en cascada (*Back-to-Back*)?
 
 ---
-
-## 8. Entregables
-
-Presenta un documento en formato **PDF** con la siguiente estructura y contenido:
-
-1. **Portada y Metadatos:** Nombre completo del alumno, fecha y módulo formativo (SAD).
-2. **Esquema de Red en GNS3:** Captura de pantalla de la topología completa en ejecución con los nombres de nodo y enlaces visibles.
-3. **Configuración en RouterOS (WebFig):**
-    * Captura de pantalla de **IP → Firewall → NAT** con las reglas `masquerade` y las dos reglas `dstnat` (Web y FTP) desplegadas.
-    * Captura de pantalla íntegra de **IP → Firewall → Filter Rules** con las directivas ordenadas y sus comentarios visibles.
-4. **Evidencias de la Batería de Pruebas:**
-    * Captura del navegador web en `PCINET` accediendo exitosamente a la web pública de `ServerHTTP-SSH` a través de la IP WAN del MikroTik.
-    * Captura de la conexión FTP desde `PCINET` accediendo al servicio de `ServerFTP-SSH`.
-    * Captura de las terminales de `ServerHTTP-SSH` y `ServerFTP-SSH` ejecutando `ping 192.168.100.100` demostrando el bloqueo total (0% de paquetes recibidos).
-    * Captura del acceso SSH concedido desde `PCAdmin` y bloqueado desde `PCEscritorio`.
-    * Tabla de comprobaciones del apartado 6 completada con los resultados verificados.
-5. **Cuestiones Técnicas:** Respuestas detalladas y razonadas a las cuestiones del apartado 7.
