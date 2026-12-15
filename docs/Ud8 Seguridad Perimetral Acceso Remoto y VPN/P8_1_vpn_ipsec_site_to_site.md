@@ -4,9 +4,9 @@
     * **Módulo:** Seguridad y Alta Disponibilidad (SAD - 0378)
     * **Unidad Didáctica:** UD8 - Seguridad perimetral: Acceso remoto y Redes Privadas Virtuales (VPN)
     * **Entorno de trabajo:** Emulador de red **GNS3** con las siguientes máquinas y appliances:
-        1. **Router MikroTik CHR 1 (Sede 1):** Conecta la red interna `192.168.1.0/24` a Internet.
-        2. **Router MikroTik CHR 2 (Sede 2):** Conecta la red interna `192.168.2.0/24` a Internet.
-        3. **Clientes VPCS:** Nodo `PC1` en Sede 1 (`192.168.1.10`) y nodo `PC2` en Sede 2 (`192.168.2.10`).
+        1. **Router MikroTik CHR 1 (Sede 1):** Conecta la red interna `192.168.101.0/24` a Internet.
+        2. **Router MikroTik CHR 2 (Sede 2):** Conecta la red interna `192.168.102.0/24` a Internet.
+        3. **Clientes VPCS:** Nodo `PC1` en Sede 1 (`192.168.101.100`) y nodo `PC2` en Sede 2 (`192.168.102.100`).
         4. **Nube / Switch WAN (Internet):** Conecta las interfaces públicas de ambos routers en la subred WAN compartida.
     * **Archivos descargables del laboratorio:**
         * Proyecto guiado inicial: [VPNconIPsec_escenario.gns3project](recursos/VPNconIPsec_escenario.gns3project)
@@ -95,7 +95,7 @@ El laboratorio modela el entorno de trabajo según el siguiente esquema de red e
 3. **Verificación del Aislamiento Inicial:**
     * Abre la consola de **PC1** e intenta hacer ping a **PC2**:
         ```text
-        PC1> ping 192.168.2.10
+        PC1> ping 192.168.102.100
         ```
     * Comprobarás que el ping **falla por completo** (tiempo de espera agotado). Aunque ambos routers tienen salida a Internet, la red pública no enruta direcciones privadas `192.168.X.X` y aún no hemos construido el túnel IPsec.
 
@@ -224,40 +224,40 @@ Para que el túnel sea operativo, debemos replicar de forma simétrica e inverti
 1. **Comprobación de Conectividad Extremo a Extremo:**
     * Abre la consola de **PC1** y lanza un ping hacia **PC2**:
         ```text
-        PC1> ping 192.168.2.10
+        PC1> ping 192.168.102.100
         ```
     * El primer paquete puede sufrir un ligero retardo mientras se completa la negociación IKE. A continuación, los paquetes deben responder con **100% de éxito**.
-    * Realiza la prueba inversa desde **PC2** hacia **PC1** (`ping 192.168.1.10`).
+    * Realiza la prueba inversa desde **PC2** hacia **PC1** (`ping 192.168.101.100`).
 
 2. **Auditoría de Asociaciones de Seguridad (SAs) en RouterOS:**
     * En WebFig de cualquiera de los routers, accede a **IP → IPsec**:
+        * Pestaña **Policies** columna `PH2 State` muestra estado `established`
+        ![comprobación](img/PH2State.png)
         * Pestaña **Active Peers:** Comprueba que el estado del peer remoto se encuentra en `established`.
+        
         * Pestaña **Installed SAs:** Observa que aparecen dos SAs activas (una de entrada y otra de salida) con su respectivo **SPI**, el algoritmo criptográfico utilizado (`aes-cbc` o `aes-gcm`) y los contadores de paquetes y bytes incrementándose en tiempo real conforme se envían datos.
 
 3. **Demostración de Seguridad con Wireshark:**
     * En GNS3, haz clic derecho sobre el enlace Ethernet que conecta `MikroTik 1` con el switch WAN de Internet y selecciona **Start Capture**.
     * Se abrirá **Wireshark** monitorizando el tráfico que viaja por la red pública.
-    * Vuelve a la consola de **PC1** y ejecuta un ping continuo hacia **PC2**:
+    * Vuelve a la consola de **PC1** y ejecuta un ping hacia **PC2**:
         ```text
-        PC1> ping 192.168.2.10 -c 10
+        PC1> ping 192.168.102.100
         ```
+    * En GNS3, haz clic derecho sobre el enlace Ethernet que conecta `MikroTik 1` con el switch WAN de Internet y selecciona **Stop Capture**.    
     * **¡Comprobación crítica en Wireshark!:**
         * Filtra en Wireshark por `icmp`. Observarás que **no se captura absolutamente ningún paquete ICMP**.
-        * Filtra por `esp` o borra el filtro: observarás una ráfaga de paquetes cuyo protocolo es **ESP (Protocol 50)** entre las IPs públicas `192.168.122.10` y `192.168.122.20`.
+        * Filtra por `esp` o borra el filtro: observarás una ráfaga de paquetes cuyo protocolo es **ESP (Protocol 50)** entre las IPs públicas `192.168.122.101` y `192.168.122.102`.
         * Selecciona cualquiera de estos paquetes y expande su árbol en la ventana central: los datos viajan totalmente cifrados (*Encapsulating Security Payload*), demostrando que un espía en Internet es incapaz de interceptar el contenido o identificar los equipos internos que se comunican.
-
-4. **Generación de Respaldos de Configuración:**
-    * En `MikroTik 1`: Ve a **Files → Backup**, nombra el archivo como `MikroTik1.backup` y pulsa **Backup**. Descarga el archivo a tu máquina anfitriona.
-    * En `MikroTik 2`: Repite la operación y descarga `MikroTik2.backup`.
 
 ---
 
 ## 5. Cuestiones y Análisis Técnico
 
-Responde de forma justificada en tu memoria técnica a las siguientes cuestiones:
+Responde de forma justificada a las siguientes cuestiones:
 
 1. **La Interferencia del NAT con las Políticas IPsec:**
-    * Explica detalladamente por qué es indispensable situar la regla `chain=srcnat src=192.168.1.0/24 dst=192.168.2.0/24 action=accept` antes de la regla general de `masquerade`. ¿Qué le sucedería al paquete en la interfaz WAN si dicha regla no existiera o estuviera colocada por debajo?
+    * Explica detalladamente por qué es indispensable situar la regla `chain=srcnat src=192.168.101.0/24 dst=192.168.102.0/24 action=accept` antes de la regla general de `masquerade`. ¿Qué le sucedería al paquete en la interfaz WAN si dicha regla no existiera o estuviera colocada por debajo?
 2. **Modo Túnel vs Modo Transporte:**
     * Al configurar la política marcamos la casilla `Tunnel=yes`. ¿Qué diferencia estructural existe entre las cabeceras de red generadas en este modo y las que se habrían generado si hubiéramos operado en Modo Transporte? ¿Habría sido viable el Modo Transporte en este escenario?
 3. **Visibilidad en Tránsito y Análisis de Tráfico:**
@@ -266,23 +266,3 @@ Responde de forma justificada en tu memoria técnica a las siguientes cuestiones
     * En esta práctica hemos utilizado una contraseña precompartida (*Pre-Shared Key* `admin`). Si tuvieras que diseñar la red de una multinacional con 100 delegaciones remotas, ¿qué problemas de gestión y seguridad plantearía mantener claves PSK y qué alternativa basada en PKI implementarías?
 
 ---
-
-## 6. Entregables
-
-Presenta un único documento en formato **PDF** junto con los archivos de configuración:
-
-1. **Archivos de Configuración de RouterOS:**
-    * `MikroTik1.backup` (Copia de seguridad del router de la Sede 1).
-    * `MikroTik2.backup` (Copia de seguridad del router de la Sede 2).
-2. **Memoria Técnica en PDF conteniendo:**
-    * **Datos del alumno:** Nombre y apellidos, módulo SAD y fecha.
-    * **Topología GNS3:** Captura de pantalla de la red en ejecución con las etiquetas de direccionamiento visibles.
-    * **Evidencias de Configuración:**
-        * Captura de pantalla en WebFig de **IP → IPsec → Peers**, **Identities** y **Policies** de ambos routers.
-        * Captura de pantalla de la tabla **IP → Firewall → NAT** mostrando la regla de bypass en primera posición.
-        * Captura de la pestaña **Installed SAs** evidenciando las asociaciones de seguridad establecidas y el tráfico cursado.
-    * **Evidencia de Conectividad y Cifrado:**
-        * Captura de la terminal de `PC1` realizando ping exitoso a `PC2` (`192.168.2.10`).
-        * Captura de pantalla de **Wireshark** en la WAN demostrando la presencia de tráfico **ESP (protocolo 50)** y la ausencia de texto claro o tramas ICMP.
-    * **Cuestiones Técnicas:** Respuestas completas y argumentadas a las cuatro cuestiones del apartado 5.
-
