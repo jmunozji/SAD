@@ -44,7 +44,7 @@ A diferencia de un router o un conmutador, que simplemente reenvían paquetes de
 !!! tip "Recursos de Introducción al Funcionamiento del Proxy"
     Para visualizar de forma dinámica cómo interactúa un proxy en la red y las ventajas que aporta a la seguridad corporativa, consulta estos recursos recomendados:
     
-    * [Vídeo: ¿QUÉ ES un PROXY? ¿Cómo Funciona? | Todo lo que Necesitas Saber (8:53)](https://youtu.be/LMC0ZOUm4kc){:target="_blank"}
+    * [Vídeo: ¿QUÉ ES un PROXY? ¿Cómo Funciona? | Todo lo que Necesitas Saber (8:53)](https://youtu.be/LMC0ZOUm4kc){target="_blank"}
     * [Artículo: Qué es un servidor proxy (OpenWebinars)](https://openwebinars.net/blog/que-es-un-servidor-proxy/){:target="_blank"}
 
 ---
@@ -62,15 +62,20 @@ A diferencia de un router o un conmutador, que simplemente reenvían paquetes de
 
 Dependiendo de a quién proteja y en qué sentido del flujo de tráfico se sitúe el intermediario, los proxies se dividen en dos categorías fundamentales:
 
-```text
-┌──────────────────────────────────────────────┐  ┌──────────────────────────────────────────────┐
-│        PROXY DIRECTO (Forward Proxy)         │  │         PROXY INVERSO (Reverse Proxy)        │
-├──────────────────────────────────────────────┤  ├──────────────────────────────────────────────┤
-│ • Se sitúa delante de los CLIENTES.          │  │ • Se sitúa delante de los SERVIDORES.        │
-│ • Los clientes son CONOCIDOS (red interna).  │  │ • Los clientes son DESCONOCIDOS (Internet).   │
-│ • Los destinos son DESCONOCIDOS (Internet).  │  │ • Los destinos son CONOCIDOS (servidores web)│
-│ • Protege, filtra y audita la red local.     │  │ • Protege, balancea y acelera los servidores.│
-└──────────────────────────────────────────────┘  └──────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+    Root["Clasificación Funcional del Servidor Proxy"]
+
+    subgraph Directo ["PROXY DIRECTO (Forward Proxy)"]
+        D1["• Se sitúa delante de los CLIENTES.<br>• Los clientes son CONOCIDOS (red interna).<br>• Los destinos son DESCONOCIDOS (Internet).<br>• Protege, filtra y audita la red local."]
+    end
+
+    subgraph Inverso ["PROXY INVERSO (Reverse Proxy)"]
+        I1["• Se sitúa delante de los SERVIDORES.<br>• Los clientes son DESCONOCIDOS (Internet).<br>• Los destinos son CONOCIDOS (servidores web).<br>• Protege, balancea y acelera los servidores."]
+    end
+
+    Root --> Directo
+    Root --> Inverso
 ```
 
 ---
@@ -115,11 +120,13 @@ El **Proxy Inverso** se ubica en el perímetro de la organización (habitualment
 Al desplegar un proxy directo en una red local existen dos filosofías de integración con los equipos cliente:
 
 #### 1. Proxy Explícito (*Configured Proxy*)
+
 * **Mecanismo:** El navegador o sistema operativo del cliente está explícitamente configurado para enviar todo el tráfico al proxy indicando su dirección IP y puerto (por defecto TCP 3128 en Squid, o puertos como 8080).
 * **Despliegue:** Puede configurarse manualmente, mediante políticas de grupo (GPO de Active Directory), archivos de configuración automática de proxy (**PAC - Proxy Auto-Config**) o el protocolo de autodescubrimiento **WPAD (*Web Proxy Auto-Discovery Protocol*)** a través de DHCP y DNS.
 * **Seguridad perimetral:** Para evitar que un usuario avanzado se salte el proxy borrando su configuración en el navegador, el cortafuegos perimetral del router debe bloquear de forma estricta cualquier salida directa de los clientes hacia los puertos TCP 80 y 443 de Internet.
 
 #### 2. Proxy Transparente (*Intercepting Proxy*)
+
 * **Mecanismo:** El cliente **no tiene ningún proxy configurado** en su navegador; cree que está conectando directamente a Internet. Sin embargo, cuando sus paquetes atraviesan el router o pasarela por defecto, una regla de cortafuegos (usualmente mediante `iptables` o directivas DNAT) intercepta silenciosamente el tráfico dirigido a los puertos 80 y lo redirige hacia el puerto local donde escucha el servidor proxy:
     ```bash
     # Redirección en el router perimetral (iptables):
@@ -139,20 +146,18 @@ Al desplegar un proxy directo en una red local existen dos filosofías de integr
 El servicio de **caché web** almacena copias de respuestas HTTP previamente solicitadas para satisfacer solicitudes idénticas posteriores de forma instantánea:
 
 ```mermaid
-graph TD
-    Client([Cliente solicita recurso Web]) --> Proxy{¿Está en la Caché<br>del Servidor Proxy?}
-    
-    Proxy -- Sí (TCP_HIT) --> Fresh{¿El objeto sigue<br>siendo fresco?}
-    Fresh -- Sí --> ServeFast[Entrega inmediata desde disco o RAM<br>• Latencia casi nula<br>• Cero consumo de WAN]
-    Fresh -- No (TCP_REFRESH) --> Revalidate[Petición condicional al origen<br>If-Modified-Since]
-    
-    Revalidate --> Modified{¿El servidor responde<br>304 Not Modified?}
-    Modified -- Sí --> UpdateTimer[Actualiza tiempo de frescura y entrega caché]
-    Modified -- No --> FetchNew[Descarga nuevo recurso y actualiza caché]
+flowchart TD
+    Client(["Cliente solicita recurso Web"]) --> Proxy{"¿Está en la Caché<br>del Servidor Proxy?"}
 
-2. Petición posterior del Cliente 2:
-[ Cliente 2 ] ── GET /logo.png ──> [ Proxy ] (HIT: ¡está en caché!)
-[ Cliente 2 ] <── 200 OK (logo) ── [ Proxy ] (Respuesta inmediata; 0 tráfico a Internet)
+    Proxy -->|"No (TCP_MISS)"| Miss["Descarga el recurso del origen<br>• Almacena copia en caché (si procede)<br>• Entrega respuesta al cliente"]
+    Proxy -->|"Sí"| Fresh{"¿El objeto sigue<br>siendo fresco?"}
+
+    Fresh -->|"Sí (TCP_HIT)"| ServeFast["Entrega inmediata desde disco o RAM<br>• Latencia casi nula<br>• Cero consumo de WAN"]
+    Fresh -->|"No (Expirado)"| Revalidate["Petición condicional al origen<br>(If-Modified-Since / If-None-Match)"]
+
+    Revalidate --> Modified{"¿El servidor responde<br>304 Not Modified?"}
+    Modified -->|"Sí (TCP_REFRESH_UNMODIFIED)"| UpdateTimer["Actualiza tiempo de frescura<br>y entrega desde caché"]
+    Modified -->|"No (200 OK)"| FetchNew["Descarga nuevo recurso,<br>actualiza caché y entrega al cliente"]
 ```
 
 #### Estados de Registro en la Caché (`access.log`)
@@ -164,7 +169,9 @@ Al analizar los registros del servidor proxy (como el archivo `/var/log/squid/ac
 * `TCP_DENIED`: La petición fue rechazada por las directivas de control de acceso (ACLs) del proxy (código HTTP `403 Forbidden` o `407 Proxy Authentication Required`).
 
 #### Cabeceras HTTP de Control de Caché
+
 El comportamiento de la caché se rige por las directivas que los servidores y clientes envían en sus cabeceras HTTP:
+
 * `Cache-Control: public`: Indica que cualquier proxy intermedio puede almacenar el recurso.
 * `Cache-Control: private`: El recurso contiene información personal de un usuario y sólo puede almacenarlo su propio navegador, **nunca un proxy compartido**.
 * `Cache-Control: no-cache` / `no-store`: Prohíbe almacenar el recurso en la caché.
@@ -217,6 +224,7 @@ http_access deny <nombre_lista>
 ```
 
 #### Tipos Principales de ACL en Squid
+
 * `src`: Dirección IP o subred de origen del cliente (ej. `acl red_alumnos src 192.168.100.0/24`).
 * `dstdomain`: Nombre de dominio o subdominio de destino. El punto inicial indica coincidencia con el dominio y todos sus subdominios (ej. `acl google_drive dstdomain drive.google.com`).
 * `url_regex`: Búsqueda de patrones mediante expresiones regulares en la URL completa (ej. `acl descargas_prohibidas url_regex -i \.(exe|iso|torrent)$`).
@@ -234,14 +242,18 @@ Las reglas `http_access` se evalúan de forma estrictamente **secuencial, de arr
 Hoy en día, más del 95% del tráfico web mundial viaja cifrado mediante **HTTPS (TLS/SSL)**. Esto supone un cambio de paradigma para los proxies web:
 
 #### 1. Túnel Ciego mediante HTTP CONNECT (Comportamiento Estándar)
+
 Cuando un navegador necesita acceder a un sitio HTTPS (puerto 443) a través de un proxy explícito:
+
 * El navegador envía al proxy la petición: `CONNECT www.banco.com:443 HTTP/1.1`.
 * El proxy lee el nombre del dominio solicitado a través de la extensión **SNI (*Server Name Indication*)** de la negociación TLS.
 * Si el dominio está autorizado por las ACLs, el proxy responde con `HTTP/1.1 200 Connection established` y a partir de ese momento se limita a reenviar bytes cifrados de forma ciega entre el cliente y el servidor.
 * **Limitación:** El proxy **no puede ver la ruta exacta** (`/login`, `/transferencia`), ni el contenido HTML, ni aplicar filtrado por palabras clave ni almacenar el contenido en caché.
 
 #### 2. Inspección Profunda SSL (*SSL Bumping / MitM Corporativo*)
+
 Para que una empresa pueda inspeccionar antivirus, prevenir fugas de datos (DLP) y filtrar contenidos en conexiones HTTPS, el proxy debe realizar una interceptación activa (*Man-in-the-Middle* controlado):
+
 * El proxy intercepta el handshake TLS con el servidor web remoto y crea una sesión TLS independiente hacia Internet.
 * A continuación, el proxy genera dinámicamente un **certificado falso al vuelo** para `www.sitio.com` y se lo presenta al navegador del cliente.
 * Para que el navegador no muestre una alarma roja de certificado no seguro, los administradores deben instalar previamente el **certificado de la Autoridad de Certificación (CA) del proxy** en el almacén de certificados de confianza de todos los equipos corporativos.
